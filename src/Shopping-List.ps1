@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Shopping List v<version>".
 $script:AppName     = 'Shopping List'
-$script:AppVersion  = '1.01'
+$script:AppVersion  = '1.02'
 $script:Description = 'PowerShell/WPF tool for making shopping lists and getting them onto your phone'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Shopping-List'
@@ -142,6 +142,7 @@ function Get-AppSetting {
     $s = [ordered]@{
         Look         = 'System'   # Light, Dark or System (the same as Windows)
         Window       = ''         # where the window was last: left,top,width,height,maximised
+        WindowSize   = ''         # '2' once a size saved before v1.02 has been grown to the new default
         CurrentList  = ''         # the list picked last
         Sections     = [string[]]$script:DefaultSections   # every aisle, in Any shop's order
         Shops        = @()        # shops with a walk-round of their own: Name, and Aisles (Aisle, Label) in order
@@ -2852,7 +2853,7 @@ function Show-SendToPhone {
 # ---------------------------------------------------------------------------
 $mainXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="1120" Height="780" MinWidth="860" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Width="1260" Height="880" MinWidth="960" MinHeight="620" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="14" Background="{Page}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
@@ -2953,7 +2954,7 @@ STYLES
           <DockPanel>
           <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,12,10,0">
             <TextBlock Text="Shop" VerticalAlignment="Center" Foreground="{Soft}" Margin="0,0,10,0"/>
-            <ComboBox x:Name="CmbShop" Width="220" ToolTip="Sort this list in the order you walk round this shop"/>
+            <ComboBox x:Name="CmbShop" Width="340" ToolTip="Sort this list in the order you walk round this shop"/>
           </StackPanel>
           <Grid>
             <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
@@ -3362,18 +3363,26 @@ try {
     $script:Window = $window
     $window.Title = "$script:AppName v$script:AppVersion"   # name and version, so the title bar always shows which build is running
     $area = [Windows.SystemParameters]::WorkArea
-    $window.Width  = [Math]::Min($area.Width, 1120)
-    $window.Height = [Math]::Min($area.Height, 780)
+    $window.Width  = [Math]::Min($area.Width, 1260)
+    $window.Height = [Math]::Min($area.Height, 880)
     $saved = @("$($script:Settings.Window)" -split ',' | Where-Object { $_ -ne '' })
     if ($saved.Count -ge 4) {
         $l = [double]$saved[0]; $tp = [double]$saved[1]; $wd = [double]$saved[2]; $ht = [double]$saved[3]
         $vs = [Windows.SystemParameters]::VirtualScreenWidth; $vh = [Windows.SystemParameters]::VirtualScreenHeight
         $vl = [Windows.SystemParameters]::VirtualScreenLeft; $vt = [Windows.SystemParameters]::VirtualScreenTop
         if ($wd -ge 760 -and $ht -ge 500 -and $l -ge $vl - 50 -and $tp -ge $vt - 50 -and $l + 200 -le $vl + $vs -and $tp + 100 -le $vt + $vh) {
+            if ($script:Settings.WindowSize -ne '2') {
+                # One-off for v1.02: a size saved by an older version grows to the new default (never shrinks),
+                # keeping its place but moved back if it would now run off the screen.
+                $wd = [Math]::Max($wd, [Math]::Min($area.Width, 1260)); $ht = [Math]::Max($ht, [Math]::Min($area.Height, 880))
+                if ($l + $wd -gt $area.Right) { $l = [Math]::Max($area.Left, $area.Right - $wd) }
+                if ($tp + $ht -gt $area.Bottom) { $tp = [Math]::Max($area.Top, $area.Bottom - $ht) }
+            }
             $window.WindowStartupLocation = 'Manual'; $window.Left = $l; $window.Top = $tp; $window.Width = $wd; $window.Height = $ht
             if ($saved.Count -ge 5 -and $saved[4] -eq '1') { $window.WindowState = 'Maximized' }
         }
     }
+    $script:Settings.WindowSize = '2'
     if ($script:AppIcon) { $window.Icon = $script:AppIcon }
     $ui = @{}
     foreach ($n in 'ImgLogo', 'TxtListName', 'TxtSummary', 'CmbList', 'BtnNewList', 'BtnRenameList', 'BtnDeleteList', 'BtnSend', 'ShareChip', 'TxtShare', 'BtnStopShare', 'BtnShowShare',

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.02] - 2026-12-08
+
+### Changed
+- The Shop drop-down on the main window is wider, so long shop names show in full.
+- The window opens a little bigger (1260 by 880, or the screen if that's smaller) and can't be made quite as small. A size kept from an older version grows to the new size once, staying where it was on the screen.
+
 ## [1.01] - 2026-12-08
 
 ### Added
