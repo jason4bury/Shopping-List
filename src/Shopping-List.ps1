@@ -53,6 +53,7 @@ if ($env:SL_PREVIEW_ACCENT -match '^#[0-9A-Fa-f]{6}$') { $script:AccentColour = 
 $script:DefaultPort = 3075
 $script:DefaultSections = @('Fruit & veg', 'Bakery', 'Meat & fish', 'Dairy & eggs', 'Chilled', 'Frozen', 'Food cupboard',
     'Drinks', 'Household', 'Toiletries & health', 'Baby', 'Pets', 'Other')
+$script:AnyShop = 'Any shop'   # the shop every list starts with: all the aisles, in the order set in Settings
 
 # ---------------------------------------------------------------------------
 #  Where is everything? No exe: this script runs from Source\src\ (while
@@ -138,19 +139,22 @@ function Get-AppSetting {
         Look         = 'System'   # Light, Dark or System (the same as Windows)
         Window       = ''         # where the window was last: left,top,width,height,maximised
         CurrentList  = ''         # the list picked last
-        Sections     = [string[]]$script:DefaultSections
+        Sections     = [string[]]$script:DefaultSections   # every aisle, in Any shop's order
+        Shops        = @()        # shops with a walk-round of their own: Name, and Aisles (Aisle, Label) in order
         Port         = "$script:DefaultPort"
         ShareOnStart = 'False'    # start the phone page when the app opens
         PhoneIp      = ''         # the address picked for the phone page ('' = the best guess)
         SkipTicked   = 'True'     # leave ticked items out of the QR code, text and print
         SendPage     = 'Qr'       # the Send to phone page picked last
     }
+    $shops = @()
     if (Test-Path -LiteralPath $script:SettingsPath) {
         try {
             $j = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             foreach ($p in $j.PSObject.Properties) {
                 if (-not $s.Contains($p.Name)) { continue }
-                if ($p.Name -eq 'Sections') {
+                if ($p.Name -eq 'Shops') { $shops = @($p.Value) }
+                elseif ($p.Name -eq 'Sections') {
                     $list = [string[]]@(@($p.Value) | Where-Object { "$_".Trim() } | ForEach-Object { "$_".Trim() } | Select-Object -Unique)
                     if ($list.Count) { $s.Sections = $list }
                 } else { $s[$p.Name] = [string]$p.Value }
@@ -158,11 +162,39 @@ function Get-AppSetting {
         } catch { Write-AppLog "settings.json couldn't be read: $($_.Exception.Message)" }
     }
     if ($s.Sections -notcontains 'Other') { $s.Sections = [string[]](@($s.Sections) + 'Other') }
+    $s.Shops = @(Repair-ShopList $shops $s.Sections)
     return $s
 }
 
+function Repair-ShopList {
+    <# Shops as saved, tidied: each name once, only aisles that exist (each once), and Other always
+       there (at the end if it was missing). A label the same as the aisle's own name is dropped. #>
+    param([object[]]$Shops, [string[]]$Sections)
+    $out = New-Object Collections.ArrayList
+    foreach ($sh in @($Shops)) {
+        if (-not $sh) { continue }
+        $name = "$($sh.Name)".Trim()
+        if (-not $name -or $name -eq $script:AnyShop -or ($out | Where-Object { $_.Name -eq $name })) { continue }
+        $aisles = New-Object Collections.ArrayList
+        $seen = @{}
+        foreach ($e in @($sh.Aisles)) {
+            if (-not $e) { continue }
+            $a = "$($e.Aisle)".Trim()
+            $real = $Sections | Where-Object { $_ -eq $a } | Select-Object -First 1
+            if (-not $real -or $seen.ContainsKey($real)) { continue }
+            $seen[$real] = $true
+            $label = "$($e.Label)".Trim()
+            if ($label -eq $real) { $label = '' }
+            [void]$aisles.Add([pscustomobject]@{ Aisle = $real; Label = $label })
+        }
+        if (-not $seen.ContainsKey('Other')) { [void]$aisles.Add([pscustomobject]@{ Aisle = 'Other'; Label = '' }) }
+        [void]$out.Add([pscustomobject]@{ Name = $name; Aisles = $aisles })
+    }
+    return @($out)
+}
+
 function Save-AppSetting {
-    try { Write-TextSafely $script:SettingsPath (ConvertTo-Json -InputObject ([pscustomobject]$script:Settings) -Depth 4) }
+    try { Write-TextSafely $script:SettingsPath (ConvertTo-Json -InputObject ([pscustomobject]$script:Settings) -Depth 6) }
     catch { Write-AppLog "settings.json couldn't be saved: $($_.Exception.Message)" }
 }
 
@@ -629,10 +661,20 @@ If the browser on the phone forgets the page while you're out (some do after a w
 3. Copy or print. Copy as text puts the list on the clipboard, to paste into a message or a notes app. Print prints it in two columns, sorted by aisle, with a box beside each item.
 
 AISLES
-The aisles start as Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. In Settings you can move them into the order of your own shop, rename them, add your own and remove ones you don't use (their items go to Other).
+The aisles start as Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. In Settings (with Any shop picked) you can move them into the order you usually walk round, rename them, add your own and remove ones you don't use (their items go to Other). A new aisle is added to every shop.
+
+SHOPS: A WALK-ROUND FOR EACH SHOP
+Every shop is laid out differently, so each one can have its own order. In Settings, click Add a shop and give it a name (for example Tesco, or Aldi on the high street). It starts with all the aisles in your usual order: pick an aisle and use Move up and Move down until they're in the order you walk round that shop.
+Then pick the shop in the Shop box above a list. Each list remembers its shop (Weekly shop at Tesco, say), and you can change it for one trip: the list sorts itself straight away. The QR code, the phone page, Copy as text and Print all follow the same order.
+A shop can also:
+- call an aisle something else: pick it and click Rename (type its own name to go back);
+- put two aisles together: give them the same name, such as Fridges for Dairy & eggs and Chilled;
+- leave out aisles it hasn't got: Remove takes one out of that shop only, and its items show under Other there. The aisles a shop hasn't got are listed in grey below its own: pick one and click Add an aisle to put it back;
+- copy another shop's order with Copy from, or Any shop's with Start again.
+Every item keeps the same aisle at every shop, so you only ever sort it once. Any shop is your usual order, with every aisle; it's what a list uses until you pick a shop, and what lists go back to if their shop is removed.
 
 SETTINGS
-Settings has the look (Light, Dark or the same as Windows, which is the start setting, used from the next start), the aisles, the phone page's port and whether sharing starts when Shopping List opens, and a button to forget the items you've typed (your usuals are kept). Settings stays open after Save; Close shuts it.
+Settings has the look (Light, Dark or the same as Windows, which is the start setting, used from the next start), your shops and their aisles, the phone page's port and whether sharing starts when Shopping List opens, and a button to forget the items you've typed (your usuals are kept). Settings stays open after Save; Close shuts it.
 
 KEYBOARD
 Enter adds what's in the box. Up and down choose from the suggestions; Esc closes them or empties the box. Ctrl+Z undoes the last remove. Ctrl+P prints. F1 opens this help.
@@ -1263,7 +1305,7 @@ function New-ListItem {
 }
 
 function New-ShoppingList([string]$Name) {
-    return [pscustomobject]@{ Id = (New-ShortId 'l'); Name = $Name; Rev = 0; Items = (New-Object Collections.ArrayList) }
+    return [pscustomobject]@{ Id = (New-ShortId 'l'); Name = $Name; Shop = ''; Rev = 0; Items = (New-Object Collections.ArrayList) }
 }
 
 function Read-AppData {
@@ -1276,7 +1318,7 @@ function Read-AppData {
             $j = Get-Content -LiteralPath $script:ListsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             foreach ($l in @($j.Lists)) {
                 if (-not $l -or -not "$($l.Name)".Trim()) { continue }
-                $list = [pscustomobject]@{ Id = $(if ($l.Id) { [string]$l.Id } else { New-ShortId 'l' }); Name = [string]$l.Name; Rev = [int]$l.Rev; Items = (New-Object Collections.ArrayList) }
+                $list = [pscustomobject]@{ Id = $(if ($l.Id) { [string]$l.Id } else { New-ShortId 'l' }); Name = [string]$l.Name; Shop = [string]$l.Shop; Rev = [int]$l.Rev; Items = (New-Object Collections.ArrayList) }
                 foreach ($i in @($l.Items)) {
                     if (-not $i -or -not "$($i.Name)".Trim()) { continue }
                     $item = [pscustomobject]@{
@@ -1314,7 +1356,7 @@ function Save-AppData {
     if ($Changed) { $Changed.Rev++ }
     try {
         $lists = @(foreach ($l in $script:Lists) {
-                [ordered]@{ Id = $l.Id; Name = $l.Name; Rev = $l.Rev; Items = @(foreach ($i in $l.Items) { [ordered]@{ Id = $i.Id; Name = $i.Name; Qty = $i.Qty; Note = $i.Note; Section = $i.Section; Ticked = $i.Ticked; Order = $i.Order; TickedAt = $i.TickedAt } }) }
+                [ordered]@{ Id = $l.Id; Name = $l.Name; Shop = $l.Shop; Rev = $l.Rev; Items = @(foreach ($i in $l.Items) { [ordered]@{ Id = $i.Id; Name = $i.Name; Qty = $i.Qty; Note = $i.Note; Section = $i.Section; Ticked = $i.Ticked; Order = $i.Order; TickedAt = $i.TickedAt } }) }
             })
         Write-TextSafely $script:ListsPath (ConvertTo-Json -InputObject ([ordered]@{ Lists = $lists }) -Depth 6)
         $hist = @(foreach ($k in ($script:History.Keys | Sort-Object)) { $e = $script:History[$k]; [ordered]@{ Name = $e.Name; Section = $e.Section; Usual = $e.Usual; Count = $e.Count } })
@@ -1338,14 +1380,60 @@ function Get-SectionOf([string]$Section) {
     return 'Other'
 }
 
-function Get-SortedItem {
-    <# The list's items in shop order: aisle by aisle; in each aisle the ones still to get (in the order
-       added), then the ticked ones (in the order ticked). #>
+function Get-ShopFor([object]$List) {
+    <# The shop a list is sorted for, or $null for Any shop (also when the shop has been removed). #>
+    if (-not $List -or -not $List.Shop) { return $null }
+    return ($script:Settings.Shops | Where-Object { $_.Name -eq $List.Shop } | Select-Object -First 1)
+}
+
+function Get-AisleMap {
+    <# For each aisle: the heading it's shown under and where that comes in the walk-round, for the
+       list's shop. Any shop: every aisle under its own name, in the order set in Settings. A shop: its
+       own order and names; aisles with the same name there are shown together, and aisles the shop
+       doesn't have are shown under its Other. #>
     param([object]$List)
-    $order = @{}
+    $map = @{}
+    $shop = Get-ShopFor $List
     $n = 0
-    foreach ($s in $script:Settings.Sections) { $order[$s] = $n++ }
-    return @($List.Items | Sort-Object @{ e = { $order[(Get-SectionOf $_.Section)] } }, @{ e = { [int]$_.Ticked } }, @{ e = { if ($_.Ticked) { $_.TickedAt } else { $_.Order } } })
+    if (-not $shop) {
+        foreach ($s in $script:Settings.Sections) { $map[$s] = [pscustomobject]@{ Label = $s; Rank = $n }; $n++ }
+        return $map
+    }
+    $heads = @{}
+    foreach ($e in $shop.Aisles) {
+        $label = if ($e.Label) { $e.Label } else { $e.Aisle }
+        $k = $label.ToLowerInvariant()
+        if (-not $heads.ContainsKey($k)) { $heads[$k] = [pscustomobject]@{ Label = $label; Rank = $n } }
+        $map[$e.Aisle] = $heads[$k]
+        $n++
+    }
+    if (-not $map.ContainsKey('Other')) { $map['Other'] = [pscustomobject]@{ Label = 'Other'; Rank = $n } }
+    foreach ($s in $script:Settings.Sections) { if (-not $map.ContainsKey($s)) { $map[$s] = $map['Other'] } }
+    return $map
+}
+
+function Get-AisleLabel([hashtable]$Map, [object]$Item) {
+    <# The heading an item is shown under (see Get-AisleMap). #>
+    return $Map[(Get-SectionOf $Item.Section)].Label
+}
+
+function Get-SortedItem {
+    <# The list's items in the order you walk round its shop: aisle by aisle; in each aisle the ones still
+       to get (in the order added), then the ticked ones (in the order ticked). #>
+    param([object]$List, [hashtable]$Map)
+    if (-not $Map) { $Map = Get-AisleMap $List }
+    return @($List.Items | Sort-Object @{ e = { $Map[(Get-SectionOf $_.Section)].Rank } }, @{ e = { [int]$_.Ticked } }, @{ e = { if ($_.Ticked) { $_.TickedAt } else { $_.Order } } })
+}
+
+function Set-ListShop {
+    <# Sorts a list for a shop ('' = Any shop). #>
+    param([object]$List, [string]$Shop)
+    $List.Shop = $Shop
+    Save-AppData $List
+    Update-View
+    Update-ShopPicker
+    if ($Shop) { Set-Status "$($List.Name) is now in the order you walk round $Shop." 'Good' }
+    else { Set-Status "$($List.Name) is now in your usual aisle order (Any shop)." 'Good' }
 }
 
 function Find-Section {
@@ -1477,14 +1565,15 @@ function Get-ListText {
     <# The list as plain text, aisle by aisle. #>
     param([object]$List, [bool]$SkipTicked = $true, [switch]$NoTitle)
     $lines = New-Object Collections.Generic.List[string]
-    $items = @(Get-SortedItem $List | Where-Object { -not ($SkipTicked -and $_.Ticked) })
+    $map = Get-AisleMap $List
+    $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
     if (-not $NoTitle) {
         $lines.Add($List.Name)
         $lines.Add($(if ($items.Count -eq 1) { '1 item' } else { "$($items.Count) items" }))
     }
     $last = $null
     foreach ($i in $items) {
-        $s = Get-SectionOf $i.Section
+        $s = Get-AisleLabel $map $i
         if ($s -ne $last) { if ($lines.Count) { $lines.Add('') }; $lines.Add($s.ToUpperInvariant()); $last = $s }
         $mark = if ($i.Ticked) { '[x] ' } else { '- ' }
         $lines.Add($mark + (Get-ItemLine $i))
@@ -1538,15 +1627,16 @@ function New-QrImage {
 function Get-ShareData {
     <# The list for the phone page: what the page shows and what it keeps on the phone. #>
     param([object]$List)
-    $items = @(Get-SortedItem $List)
-    $sections = @($script:Settings.Sections | Where-Object { $s = $_; $items | Where-Object { (Get-SectionOf $_.Section) -eq $s } })
+    $map = Get-AisleMap $List
+    $items = @(Get-SortedItem $List $map)
+    $sections = @($items | ForEach-Object { Get-AisleLabel $map $_ } | Select-Object -Unique)
     return [ordered]@{
         id       = $List.Id
         name     = $List.Name
         rev      = $List.Rev
         stamp    = "$($List.Id)-$($List.Rev)"
         sections = @($sections)
-        items    = @(foreach ($i in $items) { [ordered]@{ id = $i.Id; name = $i.Name; qty = $i.Qty; note = $i.Note; section = (Get-SectionOf $i.Section); ticked = [bool]$i.Ticked } })
+        items    = @(foreach ($i in $items) { [ordered]@{ id = $i.Id; name = $i.Name; qty = $i.Qty; note = $i.Note; section = (Get-AisleLabel $map $i); ticked = [bool]$i.Ticked } })
     }
 }
 
@@ -1851,7 +1941,8 @@ function New-PrintDocument {
     $doc.FontSize = 12.5
     $doc.Background = [Windows.Media.Brushes]::White
     $doc.Foreground = [Windows.Media.Brushes]::Black
-    $items = @(Get-SortedItem $List | Where-Object { -not ($SkipTicked -and $_.Ticked) })
+    $map = Get-AisleMap $List
+    $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
     $title = New-Object Windows.Documents.Paragraph (New-Object Windows.Documents.Run $List.Name)
     $title.FontSize = 20; $title.FontWeight = 'SemiBold'; $title.Margin = New-Object Windows.Thickness 0, 0, 0, 2
     $doc.Blocks.Add($title)
@@ -1861,7 +1952,7 @@ function New-PrintDocument {
     $accent = $script:BrushConv.ConvertFromString($script:AccentColour)
     $last = $null
     foreach ($i in $items) {
-        $s = Get-SectionOf $i.Section
+        $s = Get-AisleLabel $map $i
         if ($s -ne $last) {
             $h = New-Object Windows.Documents.Paragraph (New-Object Windows.Documents.Run $s.ToUpperInvariant())
             $h.FontWeight = 'Bold'; $h.FontSize = 11; $h.Foreground = $accent; $h.Margin = New-Object Windows.Thickness 0, 12, 0, 3
@@ -1911,21 +2002,33 @@ STYLES
     </StackPanel>
     <TextBlock Text="The look is used the next time the app starts." Style="{StaticResource Hint}" Margin="0,6,0,0"/>
 
-    <TextBlock Text="Aisles, in the order you walk round the shop" Style="{StaticResource Section}"/>
-    <DockPanel Height="236">
+    <TextBlock Text="Shops" Style="{StaticResource Section}"/>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+        <Button x:Name="StShopAdd" Content="Add a shop..." Style="{StaticResource Small}"/>
+        <Button x:Name="StShopRename" Content="Rename..." Style="{StaticResource Small}"/>
+        <Button x:Name="StShopRemove" Content="Remove" Style="{StaticResource Small}" Margin="0"/>
+      </StackPanel>
+      <ComboBox x:Name="StShop"/>
+    </DockPanel>
+    <TextBlock x:Name="StShopHint" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+
+    <TextBlock x:Name="StAisleHead" Text="Aisles" Style="{StaticResource Section}"/>
+    <DockPanel Height="268">
       <StackPanel DockPanel.Dock="Right" Margin="10,0,0,0" Width="150">
         <Button x:Name="StUp" Content="Move up" Style="{StaticResource Small}" Margin="0,0,0,6"/>
         <Button x:Name="StDown" Content="Move down" Style="{StaticResource Small}" Margin="0,0,0,6"/>
         <Button x:Name="StRename" Content="Rename..." Style="{StaticResource Small}" Margin="0,0,0,6"/>
         <Button x:Name="StAddSec" Content="Add an aisle..." Style="{StaticResource Small}" Margin="0,0,0,6"/>
         <Button x:Name="StRemoveSec" Content="Remove" Style="{StaticResource Small}" Margin="0,0,0,6"/>
-        <Button x:Name="StResetSec" Content="Start again" Style="{StaticResource Small}" Margin="0" ToolTip="Put back the aisles Shopping List started with"/>
+        <Button x:Name="StCopyFrom" Content="Copy from..." Style="{StaticResource Small}" Margin="0,0,0,6" ToolTip="Copy the aisles and order of another shop"/>
+        <Button x:Name="StResetSec" Content="Start again" Style="{StaticResource Small}" Margin="0"/>
       </StackPanel>
       <Border Style="{StaticResource Card}" Background="{Field}" Padding="4">
         <ListBox x:Name="StSections" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
       </Border>
     </DockPanel>
-    <TextBlock Text="Items in an aisle you remove go to Other. Other stays last and can't be removed." Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+    <TextBlock x:Name="StAisleHint" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
 
     <TextBlock Text="Phone page on the home Wi-Fi" Style="{StaticResource Section}"/>
     <StackPanel Orientation="Horizontal">
@@ -1954,23 +2057,106 @@ STYLES
 '@
 
 function Show-Settings {
-    <# Settings: stays open after Save (house rule); Cancel becomes Close once saved. #>
+    <# Settings: stays open after Save (house rule); Cancel becomes Close once saved.
+       -Shop opens it at that shop's aisles. #>
+    param([string]$Shop = '')
     $w = New-XamlWindow $script:SettingsXaml $script:Window
     $w.Title = 'Settings'
     $f = @{}
-    foreach ($n in 'StLight', 'StDark', 'StSystem', 'StSections', 'StUp', 'StDown', 'StRename', 'StAddSec', 'StRemoveSec', 'StResetSec', 'StPort', 'StPortClear',
+    foreach ($n in 'StLight', 'StDark', 'StSystem', 'StShop', 'StShopAdd', 'StShopRename', 'StShopRemove', 'StShopHint', 'StAisleHead', 'StAisleHint',
+                   'StSections', 'StUp', 'StDown', 'StRename', 'StAddSec', 'StRemoveSec', 'StCopyFrom', 'StResetSec', 'StPort', 'StPortClear',
                    'StShareOnStart', 'StForget', 'StSave', 'StClose', 'StMessage') { $f[$n] = $w.FindName($n) }
     $script:SetUI = $f
     switch ($script:Settings.Look) { 'Dark' { $f.StDark.IsChecked = $true } 'Light' { $f.StLight.IsChecked = $true } default { $f.StSystem.IsChecked = $true } }
+
+    # Working copies, saved by Save. Every aisle (Any shop's order) is an object with its name now and
+    # its name when Settings opened; a shop's aisles point at those objects, so renaming an aisle in
+    # Any shop renames it at every shop.
     $script:SetSections = New-Object Collections.ArrayList
     foreach ($s in $script:Settings.Sections) { [void]$script:SetSections.Add([pscustomobject]@{ Name = $s; Was = $s }) }
+    $script:SetShops = New-Object Collections.ArrayList
+    foreach ($sh in $script:Settings.Shops) {
+        $en = New-Object Collections.ArrayList
+        foreach ($e in $sh.Aisles) {
+            $ref = $script:SetSections | Where-Object { $_.Name -eq $e.Aisle } | Select-Object -First 1
+            if ($ref) { [void]$en.Add([pscustomobject]@{ Ref = $ref; Label = $e.Label }) }
+        }
+        [void]$script:SetShops.Add([pscustomobject]@{ Name = $sh.Name; Was = $sh.Name; Aisles = $en })
+    }
+    $script:SetShop = $script:SetShops | Where-Object { $Shop -and $_.Name -eq $Shop } | Select-Object -First 1
+
+    $script:SetFind = {
+        # Where an object is in a list (by reference), or -1.
+        param($List, $Item)
+        for ($i = 0; $i -lt $List.Count; $i++) { if ([object]::ReferenceEquals($List[$i], $Item)) { return $i } }
+        return -1
+    }
+    $script:SetHas = {
+        # The shop's entry for an aisle, or $null.
+        param($ShopObj, $Aisle)
+        foreach ($e in $ShopObj.Aisles) { if ([object]::ReferenceEquals($e.Ref, $Aisle)) { return $e } }
+        return $null
+    }
+    $script:SetPutInShop = {
+        # Adds an aisle to a shop, just above its Other.
+        param($ShopObj, $Aisle)
+        $at = $ShopObj.Aisles.Count
+        for ($i = 0; $i -lt $ShopObj.Aisles.Count; $i++) { if ($ShopObj.Aisles[$i].Ref.Name -eq 'Other') { $at = $i; break } }
+        $ShopObj.Aisles.Insert($at, [pscustomobject]@{ Ref = $Aisle; Label = '' })
+        return $at
+    }
+    $script:SetCopyAll = {
+        # Any shop's aisles and order, for a new shop or Start again.
+        $en = New-Object Collections.ArrayList
+        foreach ($s in $script:SetSections) { [void]$en.Add([pscustomobject]@{ Ref = $s; Label = '' }) }
+        return , $en
+    }
+    $script:SetShopsRefresh = {
+        $ui = $script:SetUI
+        $script:SetShopLoading = $true
+        $ui.StShop.Items.Clear()
+        [void]$ui.StShop.Items.Add("$script:AnyShop (all the aisles)")
+        foreach ($sh in $script:SetShops) { [void]$ui.StShop.Items.Add($sh.Name) }
+        $ui.StShop.SelectedIndex = if ($script:SetShop) { (& $script:SetFind $script:SetShops $script:SetShop) + 1 } else { 0 }
+        $ui.StShopRename.IsEnabled = [bool]$script:SetShop
+        $ui.StShopRemove.IsEnabled = [bool]$script:SetShop
+        $ui.StCopyFrom.IsEnabled = [bool]$script:SetShop
+        $script:SetShopLoading = $false
+    }
     $script:SetSectionsRefresh = {
         param([int]$Select = -1)
         $ui = $script:SetUI
+        $sh = $script:SetShop
         $ui.StSections.Items.Clear()
-        foreach ($s in $script:SetSections) { [void]$ui.StSections.Items.Add($s.Name) }
+        $rows = New-Object Collections.ArrayList
+        if (-not $sh) {
+            foreach ($s in $script:SetSections) { [void]$rows.Add([pscustomobject]@{ In = $true; Obj = $s }); [void]$ui.StSections.Items.Add($s.Name) }
+            $ui.StAisleHead.Text = 'Aisles, in the order you usually walk round'
+            $ui.StShopHint.Text = 'Any shop has every aisle. Add a shop to give it a walk-round of its own, then pick that shop above a list on the main window.'
+            $ui.StAisleHint.Text = 'Items in an aisle you remove go to Other. Other stays last and can''t be removed. A new aisle is added to every shop.'
+            $ui.StResetSec.ToolTip = 'Put back the aisles Shopping List started with'
+        } else {
+            foreach ($e in $sh.Aisles) {
+                [void]$rows.Add([pscustomobject]@{ In = $true; Obj = $e })
+                [void]$ui.StSections.Items.Add($(if ($e.Label) { "$($e.Label)   ($($e.Ref.Name))" } else { $e.Ref.Name }))
+            }
+            foreach ($s in $script:SetSections) {
+                if (& $script:SetHas $sh $s) { continue }
+                [void]$rows.Add([pscustomobject]@{ In = $false; Obj = $s })
+                $li = New-Object Windows.Controls.ListBoxItem
+                $li.Content = "$($s.Name)   (not at this shop: shown under Other)"; $li.Foreground = Get-Brush 'Soft'
+                [void]$ui.StSections.Items.Add($li)
+            }
+            $ui.StAisleHead.Text = "Aisles at $($sh.Name), in the order you walk round"
+            $users = @($script:Lists | Where-Object { $_.Shop -eq $sh.Was -and $sh.Was } | ForEach-Object { $_.Name } | Sort-Object)
+            $ui.StShopHint.Text = if ($users.Count) { "Lists in this order: $($users -join ', ')." } else { 'No list uses this shop yet: pick it above a list on the main window.' }
+            $ui.StAisleHint.Text = 'Rename gives an aisle the name this shop uses; give two aisles the same name to show them together. Remove takes an aisle out of this shop: its items show under Other.'
+            $ui.StResetSec.ToolTip = "Copy Any shop's aisles and order"
+        }
+        $script:SetRows = $rows
         if ($Select -ge 0 -and $Select -lt $ui.StSections.Items.Count) { $ui.StSections.SelectedIndex = $Select; $ui.StSections.ScrollIntoView($ui.StSections.SelectedItem) }
     }
+    & $script:SetShopsRefresh
     & $script:SetSectionsRefresh
     $f.StPort.Text = "$(Get-SharePort)"
     $f.StShareOnStart.IsChecked = ($script:Settings.ShareOnStart -eq 'True')
@@ -1981,55 +2167,191 @@ function Show-Settings {
     $f.StPort.Add_TextChanged({ & $script:SetNote '' })
     $f.StPortClear.Add_Click({ $script:SetUI.StPort.Clear(); [void]$script:SetUI.StPort.Focus() })
 
+    # Shops
+    $f.StShop.Add_SelectionChanged({
+            if ($script:SetShopLoading) { return }
+            $i = $script:SetUI.StShop.SelectedIndex
+            $script:SetShop = if ($i -le 0) { $null } else { $script:SetShops[$i - 1] }
+            $script:SetUI.StShopRename.IsEnabled = [bool]$script:SetShop
+            $script:SetUI.StShopRemove.IsEnabled = [bool]$script:SetShop
+            $script:SetUI.StCopyFrom.IsEnabled = [bool]$script:SetShop
+            & $script:SetSectionsRefresh
+        })
+    $script:ShopCheck = {
+        param($t)
+        if ($t.Length -gt 40) { return 'Keep it under 40 letters.' }
+        if ($t -eq $script:AnyShop) { return "$script:AnyShop is the name for all the aisles: pick another." }
+        if ($script:SetShops | Where-Object { $_.Name -eq $t -and -not [object]::ReferenceEquals($_, $script:SetEditing) }) { return 'There is already a shop called that.' }
+        return $null
+    }
+    $f.StShopAdd.Add_Click({
+            $script:SetEditing = $null
+            $new = Read-AppText -Title 'Add a shop' -Prompt 'Name of the shop (for example Tesco, or Aldi on the high street). It starts with all the aisles in your usual order: move them into the order you walk round it.' -OkText 'Add' -Check $script:ShopCheck -Owner ([Windows.Window]::GetWindow($this))
+            if (-not $new) { return }
+            $sh = [pscustomobject]@{ Name = $new; Was = ''; Aisles = (& $script:SetCopyAll) }
+            [void]$script:SetShops.Add($sh)
+            $script:SetShop = $sh
+            & $script:SetShopsRefresh; & $script:SetSectionsRefresh 0
+            & $script:SetNote "Put the aisles in $new's order, then Save."
+        })
+    $f.StShopRename.Add_Click({
+            $sh = $script:SetShop
+            if (-not $sh) { return }
+            $script:SetEditing = $sh
+            $new = Read-AppText -Title 'Rename shop' -Prompt "New name for $($sh.Name)" -Value $sh.Name -OkText 'Rename' -Check $script:ShopCheck -Owner ([Windows.Window]::GetWindow($this))
+            $script:SetEditing = $null
+            if ($new -and $new -ne $sh.Name) { $sh.Name = $new; & $script:SetShopsRefresh; & $script:SetSectionsRefresh; & $script:SetNote 'Save to keep the new name. Its lists keep it.' }
+        })
+    $f.StShopRemove.Add_Click({
+            $sh = $script:SetShop
+            if (-not $sh) { return }
+            $script:SetShops.RemoveAt((& $script:SetFind $script:SetShops $sh))
+            $script:SetShop = $null
+            & $script:SetShopsRefresh; & $script:SetSectionsRefresh
+            & $script:SetNote "Save to remove $($sh.Name). Lists that used it go back to $script:AnyShop."
+        })
+    $f.StCopyFrom.Add_Click({
+            $sh = $script:SetShop
+            if (-not $sh) { return }
+            $menu = New-Object Windows.Controls.ContextMenu
+            foreach ($src in @(@($null) + @($script:SetShops | Where-Object { -not [object]::ReferenceEquals($_, $sh) }))) {
+                $mi = New-Object Windows.Controls.MenuItem
+                $mi.Header = if ($src) { $src.Name } else { $script:AnyShop }
+                $mi.Tag = $src
+                $mi.Add_Click({
+                        $from = $this.Tag
+                        $to = $script:SetShop
+                        if ($from) {
+                            $en = New-Object Collections.ArrayList
+                            foreach ($e in $from.Aisles) { [void]$en.Add([pscustomobject]@{ Ref = $e.Ref; Label = $e.Label }) }
+                            $to.Aisles = $en
+                        } else { $to.Aisles = (& $script:SetCopyAll) }
+                        & $script:SetSectionsRefresh 0
+                        & $script:SetNote "Copied the aisles from $($this.Header). Save to keep them."
+                    })
+                [void]$menu.Items.Add($mi)
+            }
+            $menu.PlacementTarget = $this; $menu.Placement = 'Bottom'; $menu.IsOpen = $true
+        })
+
+    # Aisles: in Any shop these are the aisles themselves; at a shop, that shop's order and names.
     $f.StUp.Add_Click({
             $i = $script:SetUI.StSections.SelectedIndex
-            if ($i -le 0 -or $script:SetSections[$i].Name -eq 'Other') { return }
-            $x = $script:SetSections[$i]; $script:SetSections.RemoveAt($i); $script:SetSections.Insert($i - 1, $x)
+            $sh = $script:SetShop
+            if ($sh) {
+                if ($i -le 0 -or $i -ge $sh.Aisles.Count) { return }
+                $x = $sh.Aisles[$i]; $sh.Aisles.RemoveAt($i); $sh.Aisles.Insert($i - 1, $x)
+            } else {
+                if ($i -le 0 -or $script:SetSections[$i].Name -eq 'Other') { return }
+                $x = $script:SetSections[$i]; $script:SetSections.RemoveAt($i); $script:SetSections.Insert($i - 1, $x)
+            }
             & $script:SetSectionsRefresh ($i - 1); & $script:SetNote 'Save to keep the new order.'
         })
     $f.StDown.Add_Click({
             $i = $script:SetUI.StSections.SelectedIndex
-            if ($i -lt 0 -or $i -ge $script:SetSections.Count - 2 -or $script:SetSections[$i].Name -eq 'Other') { return }
-            $x = $script:SetSections[$i]; $script:SetSections.RemoveAt($i); $script:SetSections.Insert($i + 1, $x)
+            $sh = $script:SetShop
+            if ($sh) {
+                if ($i -lt 0 -or $i -ge $sh.Aisles.Count - 1) { return }
+                $x = $sh.Aisles[$i]; $sh.Aisles.RemoveAt($i); $sh.Aisles.Insert($i + 1, $x)
+            } else {
+                if ($i -lt 0 -or $i -ge $script:SetSections.Count - 2 -or $script:SetSections[$i].Name -eq 'Other') { return }
+                $x = $script:SetSections[$i]; $script:SetSections.RemoveAt($i); $script:SetSections.Insert($i + 1, $x)
+            }
             & $script:SetSectionsRefresh ($i + 1); & $script:SetNote 'Save to keep the new order.'
         })
     $script:SectionCheck = {
         param($t)
         if ($t.Length -gt 40) { return 'Keep it under 40 letters.' }
-        if ($script:SetSections | Where-Object { $_.Name -eq $t -and $_ -ne $script:SetEditing }) { return 'There is already an aisle called that.' }
+        if ($script:SetSections | Where-Object { $_.Name -eq $t -and -not [object]::ReferenceEquals($_, $script:SetEditing) }) { return 'There is already an aisle called that.' }
         return $null
     }
+    $script:LabelCheck = { param($t) if ($t.Length -gt 40) { return 'Keep it under 40 letters.' }; return $null }
     $f.StRename.Add_Click({
             $i = $script:SetUI.StSections.SelectedIndex
             if ($i -lt 0) { & $script:SetNote 'Pick an aisle first.'; return }
-            $x = $script:SetSections[$i]
-            if ($x.Name -eq 'Other') { & $script:SetNote 'Other keeps its name: it holds anything that has no aisle.'; return }
+            $row = $script:SetRows[$i]
+            $sh = $script:SetShop
+            $name = if ($sh -and $row.In) { $row.Obj.Ref.Name } else { $row.Obj.Name }
+            if ($name -eq 'Other') { & $script:SetNote 'Other keeps its name: it holds anything that has no aisle.'; return }
+            if ($sh) {
+                if (-not $row.In) { & $script:SetNote "Add it to $($sh.Name) first."; return }
+                $e = $row.Obj
+                $was = if ($e.Label) { $e.Label } else { $e.Ref.Name }
+                $new = Read-AppText -Title "Aisle name at $($sh.Name)" -Prompt "What $($sh.Name) calls $($e.Ref.Name). Type $($e.Ref.Name) to go back to its own name; give two aisles the same name to show them together." -Value $was -OkText 'Rename' -Check $script:LabelCheck -Owner ([Windows.Window]::GetWindow($this))
+                if (-not $new) { return }
+                $e.Label = if ($new -eq $e.Ref.Name) { '' } else { $new }
+                $with = @($sh.Aisles | Where-Object { -not [object]::ReferenceEquals($_, $e) -and $(if ($_.Label) { $_.Label } else { $_.Ref.Name }) -eq $new } | ForEach-Object { $_.Ref.Name })
+                & $script:SetSectionsRefresh $i
+                if ($with.Count) { & $script:SetNote "Shown together with $($with -join ', ') under $new. Save to keep it." } else { & $script:SetNote 'Save to keep the new name.' }
+                return
+            }
+            $x = $row.Obj
             $script:SetEditing = $x
-            $new = Read-AppText -Title 'Rename an aisle' -Prompt "New name for $($x.Name)" -Value $x.Name -OkText 'Rename' -Check $script:SectionCheck -Owner ([Windows.Window]::GetWindow($this))
+            $new = Read-AppText -Title 'Rename an aisle' -Prompt "New name for $($x.Name) (at every shop that doesn't give it a name of its own)" -Value $x.Name -OkText 'Rename' -Check $script:SectionCheck -Owner ([Windows.Window]::GetWindow($this))
             $script:SetEditing = $null
             if ($new) { $x.Name = $new; & $script:SetSectionsRefresh $i; & $script:SetNote 'Save to keep the new name.' }
         })
     $f.StAddSec.Add_Click({
-            $script:SetEditing = $null
-            $new = Read-AppText -Title 'Add an aisle' -Prompt 'Name of the new aisle (it goes above Other; move it where you like)' -OkText 'Add' -Check $script:SectionCheck -Owner ([Windows.Window]::GetWindow($this))
-            if ($new) {
-                $at = [Math]::Max(0, $script:SetSections.Count - 1)
-                $script:SetSections.Insert($at, [pscustomobject]@{ Name = $new; Was = '' })
-                & $script:SetSectionsRefresh $at; & $script:SetNote 'Save to keep the new aisle.'
+            $sh = $script:SetShop
+            $i = $script:SetUI.StSections.SelectedIndex
+            if ($sh -and $i -ge 0 -and -not $script:SetRows[$i].In) {
+                $at = & $script:SetPutInShop $sh $script:SetRows[$i].Obj
+                & $script:SetSectionsRefresh $at; & $script:SetNote "Back at $($sh.Name), above Other. Save to keep it."
+                return
             }
+            $script:SetEditing = $null
+            $prompt = if ($sh) { "Name of the aisle to add to $($sh.Name). A new aisle is added to every shop. (To put back one this shop hasn't got, pick it in the grey part of the list.)" } else { 'Name of the new aisle (it goes above Other, and is added to every shop; move it where you like)' }
+            $new = Read-AppText -Title 'Add an aisle' -Prompt $prompt -OkText 'Add' -Check $script:LabelCheck -Owner ([Windows.Window]::GetWindow($this))
+            if (-not $new) { return }
+            $have = $script:SetSections | Where-Object { $_.Name -eq $new } | Select-Object -First 1
+            if ($have) {
+                if (-not $sh) { & $script:SetNote 'There is already an aisle called that.' 'Warn'; return }
+                if (& $script:SetHas $sh $have) { & $script:SetNote "$($have.Name) is already at $($sh.Name)." 'Warn'; return }
+                $at = & $script:SetPutInShop $sh $have
+                & $script:SetSectionsRefresh $at; & $script:SetNote 'Save to keep it.'
+                return
+            }
+            $obj = [pscustomobject]@{ Name = $new; Was = '' }
+            $script:SetSections.Insert([Math]::Max(0, $script:SetSections.Count - 1), $obj)
+            $at = -1
+            foreach ($other in $script:SetShops) { $pos = & $script:SetPutInShop $other $obj; if ([object]::ReferenceEquals($other, $sh)) { $at = $pos } }
+            if (-not $sh) { $at = $script:SetSections.Count - 2 }
+            & $script:SetSectionsRefresh $at; & $script:SetNote 'Save to keep the new aisle.'
         })
     $f.StRemoveSec.Add_Click({
             $i = $script:SetUI.StSections.SelectedIndex
             if ($i -lt 0) { & $script:SetNote 'Pick an aisle first.'; return }
-            if ($script:SetSections[$i].Name -eq 'Other') { & $script:SetNote 'Other can''t be removed.'; return }
+            $row = $script:SetRows[$i]
+            $sh = $script:SetShop
+            if ($sh) {
+                if (-not $row.In) { & $script:SetNote "It isn't at $($sh.Name) already."; return }
+                if ($row.Obj.Ref.Name -eq 'Other') { & $script:SetNote 'Other can''t be removed: it holds what the shop has no aisle for.'; return }
+                $sh.Aisles.RemoveAt($i)
+                & $script:SetSectionsRefresh ([Math]::Min($i, $sh.Aisles.Count - 1)); & $script:SetNote "Save to keep it. At $($sh.Name) its items show under Other."
+                return
+            }
+            if ($row.Obj.Name -eq 'Other') { & $script:SetNote 'Other can''t be removed.'; return }
             $script:SetSections.RemoveAt($i)
-            & $script:SetSectionsRefresh ([Math]::Min($i, $script:SetSections.Count - 1)); & $script:SetNote 'Save to remove it. Its items will go to Other.'
+            foreach ($other in $script:SetShops) { $e = & $script:SetHas $other $row.Obj; if ($e) { $other.Aisles.RemoveAt((& $script:SetFind $other.Aisles $e)) } }
+            & $script:SetSectionsRefresh ([Math]::Min($i, $script:SetSections.Count - 1)); & $script:SetNote 'Save to remove it, at every shop. Its items will go to Other.'
         })
     $f.StResetSec.Add_Click({
+            $sh = $script:SetShop
+            if ($sh) {
+                $sh.Aisles = (& $script:SetCopyAll)
+                & $script:SetSectionsRefresh 0; & $script:SetNote "Save to give $($sh.Name) Any shop's aisles and order."
+                return
+            }
+            $old = @($script:SetSections)
             $script:SetSections.Clear()
             foreach ($s in $script:DefaultSections) {
-                $was = if ($script:Settings.Sections -contains $s) { $s } else { '' }
-                [void]$script:SetSections.Add([pscustomobject]@{ Name = $s; Was = $was })
+                $keep = $old | Where-Object { $_.Name -eq $s } | Select-Object -First 1
+                if (-not $keep) { $keep = [pscustomobject]@{ Name = $s; Was = $(if ($script:Settings.Sections -contains $s) { $s } else { '' }) } }
+                [void]$script:SetSections.Add($keep)
+            }
+            foreach ($other in $script:SetShops) {
+                foreach ($e in @($other.Aisles)) { if ((& $script:SetFind $script:SetSections $e.Ref) -lt 0) { $other.Aisles.RemoveAt((& $script:SetFind $other.Aisles $e)) } }
+                foreach ($s in $script:SetSections) { if (-not (& $script:SetHas $other $s)) { [void](& $script:SetPutInShop $other $s) } }
             }
             & $script:SetSectionsRefresh 0; & $script:SetNote 'Save to go back to the aisles Shopping List started with.'
         })
@@ -2057,14 +2379,27 @@ function Show-Settings {
                     foreach ($e in $script:History.Values) { if ($map.ContainsKey($e.Section)) { $e.Section = $map[$e.Section] } }
                 }
                 $script:Settings.Sections = $names
+                # Shops: a renamed shop keeps its lists; lists of a removed shop go back to Any shop.
+                foreach ($l in $script:Lists) {
+                    if (-not $l.Shop) { continue }
+                    $now = $script:SetShops | Where-Object { $_.Was -eq $l.Shop } | Select-Object -First 1
+                    $l.Shop = if ($now) { $now.Name } else { '' }
+                    $l.Rev++
+                }
+                $script:Settings.Shops = @(Repair-ShopList @(foreach ($sh in $script:SetShops) {
+                            [pscustomobject]@{ Name = $sh.Name; Aisles = @(foreach ($e in $sh.Aisles) { [pscustomobject]@{ Aisle = $e.Ref.Name; Label = $e.Label } }) }
+                        }) $names)
                 $script:Settings.Look = if ($ui.StDark.IsChecked) { 'Dark' } elseif ($ui.StLight.IsChecked) { 'Light' } else { 'System' }
                 $script:Settings.Port = "$port"
                 $script:Settings.ShareOnStart = [string][bool]$ui.StShareOnStart.IsChecked
                 Save-AppSetting
                 foreach ($s in $script:SetSections) { $s.Was = $s.Name }
+                foreach ($sh in $script:SetShops) { $sh.Was = $sh.Name }
                 Save-AppData
                 Update-SectionPicker
+                Update-ShopPicker
                 Update-View
+                & $script:SetSectionsRefresh $ui.StSections.SelectedIndex
             }
             $msg = 'Saved.'
             if ($script:Settings.Look -ne $script:StartLook) { $msg += ' The new look is used the next time the app starts.' }
@@ -2546,6 +2881,11 @@ STYLES
         </DockPanel>
         <!-- The list -->
         <Border Style="{StaticResource Card}" Padding="14,2,4,12">
+          <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,12,10,0">
+            <TextBlock Text="Shop" VerticalAlignment="Center" Foreground="{Soft}" Margin="0,0,10,0"/>
+            <ComboBox x:Name="CmbShop" Width="220" ToolTip="Sort this list in the order you walk round this shop"/>
+          </StackPanel>
           <Grid>
             <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
               <StackPanel x:Name="ListHost"/>
@@ -2556,6 +2896,7 @@ STYLES
               <TextBlock Text="Type an item in the box above and press Enter, or add your usual items from the right." Foreground="{Soft}" TextWrapping="Wrap" TextAlignment="Center"/>
             </StackPanel>
           </Grid>
+          </DockPanel>
         </Border>
       </DockPanel>
 
@@ -2610,6 +2951,30 @@ function Update-ListPicker {
     $ui.CmbList.SelectedIndex = $sel
     $ui.BtnDeleteList.IsEnabled = ($script:Lists.Count -gt 1)
     $script:ListLoading = $false
+    Update-ShopPicker
+}
+
+function Update-ShopPicker {
+    <# The Shop picker above the list: Any shop, your shops, and a way into Settings to add or change them. #>
+    $ui = $script:UI
+    $list = Get-CurrentList
+    $shop = Get-ShopFor $list
+    $script:ShopLoading = $true
+    $ui.CmbShop.Items.Clear()
+    $sel = 0; $n = 0
+    foreach ($name in @(@($script:AnyShop) + @($script:Settings.Shops | ForEach-Object { $_.Name }))) {
+        $ci = New-Object Windows.Controls.ComboBoxItem
+        $ci.Content = $name
+        $ci.Tag = if ($n -eq 0) { '' } else { $name }
+        if ($shop -and $name -eq $shop.Name) { $sel = $n }
+        [void]$ui.CmbShop.Items.Add($ci)
+        $n++
+    }
+    $more = New-Object Windows.Controls.ComboBoxItem
+    $more.Content = 'Add or change shops...'; $more.Tag = '*'; $more.Foreground = Get-Brush 'Soft'
+    [void]$ui.CmbShop.Items.Add($more)
+    $ui.CmbShop.SelectedIndex = $sel
+    $script:ShopLoading = $false
 }
 
 function Update-SectionPicker {
@@ -2734,7 +3099,8 @@ function Update-View {
     $ui = $script:UI
     if (-not $ui) { return }
     $list = Get-CurrentList
-    $items = @(Get-SortedItem $list)
+    $map = Get-AisleMap $list
+    $items = @(Get-SortedItem $list $map)
     $ticked = @($items | Where-Object { $_.Ticked }).Count
     $ui.TxtListName.Text = $list.Name
     $ui.TxtSummary.Text = ('{0} {1}, {2} ticked' -f $items.Count, $(if ($items.Count -eq 1) { 'item' } else { 'items' }), $ticked)
@@ -2743,9 +3109,9 @@ function Update-View {
     $last = $null
     $card = $null
     foreach ($i in $items) {
-        $s = Get-SectionOf $i.Section
+        $s = Get-AisleLabel $map $i
         if ($s -ne $last) {
-            $mine = @($items | Where-Object { (Get-SectionOf $_.Section) -eq $s })
+            $mine = @($items | Where-Object { (Get-AisleLabel $map $_) -eq $s })
             $left = @($mine | Where-Object { -not $_.Ticked }).Count
             $head = New-Object Windows.Controls.DockPanel
             $head.Margin = New-Object Windows.Thickness 2, 14, 6, 4
@@ -2943,7 +3309,7 @@ try {
     $ui = @{}
     foreach ($n in 'ImgLogo', 'TxtListName', 'TxtSummary', 'CmbList', 'BtnNewList', 'BtnRenameList', 'BtnDeleteList', 'BtnSend', 'ShareChip', 'TxtShare', 'BtnStopShare', 'BtnShowShare',
                    'BtnSettings', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'TxtAdd', 'TxtAddHint', 'BtnClearAdd', 'CmbSection', 'BtnAdd', 'TxtAddInfo', 'PopSuggest', 'LstSuggest',
-                   'BtnCopyText', 'BtnPrint', 'BtnClearTicked', 'BtnUntick', 'BtnUndo', 'ListScroll', 'ListHost', 'ListEmpty', 'TxtUsualHead', 'BtnAddUsuals', 'BtnFromList', 'UsualHost') { $ui[$n] = $window.FindName($n) }
+                   'BtnCopyText', 'BtnPrint', 'BtnClearTicked', 'BtnUntick', 'BtnUndo', 'CmbShop', 'ListScroll', 'ListHost', 'ListEmpty', 'TxtUsualHead', 'BtnAddUsuals', 'BtnFromList', 'UsualHost') { $ui[$n] = $window.FindName($n) }
     $script:UI = $ui
     $ui.ImgLogo.Source = Get-AssetImage 'Shopping-List.png'
     $ui.PopSuggest.PlacementTarget = $ui.TxtAdd
@@ -2986,6 +3352,18 @@ try {
             if ($script:ListLoading -or -not $script:UI.CmbList.SelectedItem) { return }
             $id = [string]$script:UI.CmbList.SelectedItem.Tag
             if ($id -ne $script:CurrentId) { Invoke-Safely { Select-List $id; Set-Status "Showing $((Get-CurrentList).Name)." } }
+        })
+    $ui.CmbShop.Add_SelectionChanged({
+            if ($script:ShopLoading -or -not $script:UI.CmbShop.SelectedItem) { return }
+            $tag = [string]$script:UI.CmbShop.SelectedItem.Tag
+            $l = Get-CurrentList
+            if ($tag -eq '*') {
+                Update-ShopPicker
+                $script:SettingsShop = $l.Shop
+                [void]$script:Window.Dispatcher.BeginInvoke([Action] { Invoke-Safely { Show-Settings $script:SettingsShop } })
+                return
+            }
+            if ($tag -ne $l.Shop) { Invoke-Safely { Set-ListShop $l $tag } }
         })
     $script:ListNameCheck = {
         param($t)

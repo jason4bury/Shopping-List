@@ -12,6 +12,8 @@ First release.
 ### Added
 - Named lists with New, Rename and Delete (Delete asks first; there's always at least one list).
 - Aisles in shop order (Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets, Other), reordered, renamed, added and removed in Settings.
+- Shops, each with its own walk-round: add, rename and remove shops in Settings; each shop has its own aisle order (Move up, Move down, Copy from another shop, Start again), can call an aisle something else, show two aisles together by giving them the same name, and leave out aisles it hasn't got (their items show under Other). Any shop holds every aisle in your usual order.
+- A Shop box above the list: each list remembers its shop, and the list, the QR text, the phone page and Print all follow that shop's order.
 - Quick-add box with a Clear button: suggestions from items typed before, the aisle remembered for each item, over 700 everyday UK grocery items known from the start, amounts (2 x milk, milk x 2, 2 milk) and notes in brackets. Adding an item that's already there updates it instead of adding it twice.
 - Tick off: ticked items are crossed out and move to the bottom of their aisle. Clear ticked, Untick all, and Undo (Ctrl+Z) for anything taken off.
 - Usual items: a star on each item, a Usual items panel, and Add my usuals. Add from another list.

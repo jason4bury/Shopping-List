@@ -14,6 +14,7 @@ Shopping List is a PowerShell/WPF tool for making shopping lists and getting the
 
 - **Named lists**: Weekly shop, Aldi, Christmas, as many as you like, with New, Rename and Delete.
 - **Aisles in shop order**: Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. Reorder, rename, add and remove them in Settings.
+- **A walk-round for each shop**: add your shops (Tesco, Aldi, the Co-op) in Settings, each with its own aisle order. A shop can call an aisle something else, show two aisles together (*Fridges* for Dairy & eggs and Chilled) and leave out aisles it hasn't got. Pick the shop above a list and the list, the QR code, the phone page and the printout all follow its order. Items keep the same aisle everywhere, so you only sort them once.
 - **Quick add**: type and press Enter. It knows over 700 everyday UK grocery items, remembers the aisle of everything you add, and suggests items you've had before as you type. Amounts and notes go in the same box: `2 x milk`, `milk x 2`, `bread (wholemeal)`. There's a Clear button beside it.
 - **Tick off**: ticked items are crossed out and drop to the bottom of their aisle. Clear ticked, Untick all and Undo (Ctrl+Z).
 - **Usual items**: star the things you buy most weeks, then **Add my usuals** in one click. **Add from another list** copies items across.
@@ -59,13 +60,14 @@ Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks eve
 1. Start Shopping List (the shortcut, the Start menu, or **Shopping List.cmd**).
 2. Pick a list at the top right, or click **New** to make one.
 3. Type an item in the box and press **Enter**. The line under the box shows which aisle it'll go in; pick another aisle beside the box if you want.
-4. Click the **star** beside things you buy every week, then next time click **Add my usuals**.
-5. Click **Send to phone** and choose:
+4. Pick the **Shop** above the list to sort it in the order you walk round that shop. To add shops, pick **Add or change shops...** in that box, or open **Settings**.
+5. Click the **star** beside things you buy every week, then next time click **Add my usuals**.
+6. Click **Send to phone** and choose:
    - **QR code**: point the phone's camera at it, then copy the text into your notes app.
    - **Phone page**: click **Start sharing** and scan the code. Keep the page open in the phone's browser; it works in the shop with no signal.
    - **Copy or print**.
-6. In the shop, tick things off on the phone. When you're home with Shopping List open and sharing on, the ticks come back to the PC.
-7. **Clear ticked** to tidy the list for next time.
+7. In the shop, tick things off on the phone. When you're home with Shopping List open and sharing on, the ticks come back to the PC.
+8. **Clear ticked** to tidy the list for next time.
 
 Double-click or right-click an item to change its name, amount, note or aisle.
 
@@ -77,12 +79,12 @@ Keyboard: Enter adds; up and down pick a suggestion; Esc closes the suggestions 
 
 **Where settings live:** everything Shopping List stores is in `%APPDATA%\Shopping List\`. It stays on your PC and is never inside the repo or the `Builds\` folder, so rebuilding or updating can't touch it.
 
-- `lists.json`: your lists and their items. A copy from the start of each day is kept as `lists.json.bak`.
+- `lists.json`: your lists, their items and the shop each list is sorted for. A copy from the start of each day is kept as `lists.json.bak`.
 - `history.json`: items you've typed, their aisles and your usuals (for the suggestions).
-- `settings.json`: the look, your aisles, the phone page's port, whether sharing starts when the app opens, and where the window was.
+- `settings.json`: the look, your aisles, your shops and their aisle orders, the phone page's port, whether sharing starts when the app opens, and where the window was.
 - `Shopping List.log`: anything that went wrong.
 
-**Settings** has the look (Light, Dark or the same as Windows, which is the start setting), the aisles, the phone page's port (3075 to start with) and whether sharing starts when Shopping List opens, and a button to forget the items you've typed (your usuals are kept).
+**Settings** has the look (Light, Dark or the same as Windows, which is the start setting), your shops and their aisles, the phone page's port (3075 to start with) and whether sharing starts when Shopping List opens, and a button to forget the items you've typed (your usuals are kept).
 
 ### QR code credit
 
