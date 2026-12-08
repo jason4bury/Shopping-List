@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-08
+
+### Added
+- The shop's name goes with the list: in Send to phone it's written above the QR code, inside its white frame ("Weekly shop – Tesco", with 1 of 2 and so on on each code of a long list), and the list page on the phone shows it in its heading. It's also in the heading of Copy as text, Print and the Wi-Fi phone page. Lists set to Any shop show just their name.
+
+### Changed
+- The Send to phone window is a little taller, so the QR code is bigger.
+
 ## [1.00] - 2026-12-08
 First release.
 

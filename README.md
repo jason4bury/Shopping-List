@@ -6,7 +6,7 @@
 
 Make a shopping list on the PC and take it to the shop on your phone.
 
-![Version](https://img.shields.io/badge/version-v1.00-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Shopping-List)
+![Version](https://img.shields.io/badge/version-v1.01-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Shopping-List)
 
 ## ✨ Features
 
@@ -14,7 +14,7 @@ Shopping List is a PowerShell/WPF tool for making shopping lists and getting the
 
 - **Named lists**: Weekly shop, Aldi, Christmas, as many as you like, with New, Rename and Delete.
 - **Aisles in shop order**: Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. Reorder, rename, add and remove them in Settings.
-- **A walk-round for each shop**: add your shops (Tesco, Aldi, the Co-op) in Settings, each with its own aisle order. A shop can call an aisle something else, show two aisles together (*Fridges* for Dairy & eggs and Chilled) and leave out aisles it hasn't got. Pick the shop above a list and the list, the QR code, the phone page and the printout all follow its order. Items keep the same aisle everywhere, so you only sort them once.
+- **A walk-round for each shop**: add your shops (Tesco, Aldi, the Co-op) in Settings, each with its own aisle order. A shop can call an aisle something else, show two aisles together (*Fridges* for Dairy & eggs and Chilled) and leave out aisles it hasn't got. Pick the shop above a list and the list, the QR code, the phone page and the printout all follow its order, with the shop's name in their heading. Items keep the same aisle everywhere, so you only sort them once.
 - **Quick add**: type and press Enter. It knows over 700 everyday UK grocery items, remembers the aisle of everything you add, and suggests items you've had before as you type. Amounts and notes go in the same box: `2 x milk`, `milk x 2`, `bread (wholemeal)`. There's a Clear button beside it.
 - **Tick off**: ticked items are crossed out and drop to the bottom of their aisle. Clear ticked, Untick all and Undo (Ctrl+Z).
 - **Usual items**: star the things you buy most weeks, then **Add my usuals** in one click. **Add from another list** copies items across.
@@ -38,7 +38,7 @@ Shopping List is a PowerShell/WPF tool for making shopping lists and getting the
 
 ## 📦 Installation
 
-1. Download `Shopping-List-v1.00.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
+1. Download `Shopping-List-v1.01.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
 2. Double-click **Shopping List.cmd** in the unzipped folder. It makes a **Shopping List** shortcut there and in the Start menu, and starts the tool. From then on, use the shortcut, the Start menu or a pinned taskbar button.
 
 Nothing is installed and no Windows settings are changed. The shortcut runs the script with PowerShell's execution policy bypassed for that run only.

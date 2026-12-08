@@ -59,7 +59,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
 (function () {
   "use strict";
   var SAVED = "shopping-list-pages";   // the lists opened on this phone: [{ h, n, f, at }], newest first
-  var page = null;                    // { h: key, n: name, s: sections, i: items, f: fragment }
+  var page = null;                    // { h: key, n: name, p: shop ("" for any shop), s: sections, i: items, f: fragment }
   var ticks = {};                     // item number -> when it was ticked
   var hide = false;
 
@@ -196,7 +196,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
     return p.then(function (b) {
       var d = JSON.parse(utf8(b));
       if (!d || d.v !== 1 || !Array.isArray(d.s) || !Array.isArray(d.i)) throw new Error("This list was made by a newer Shopping List. Update this page by opening it with signal.");
-      return { h: keyOf(f), n: String(d.n || "Shopping list"), s: d.s, i: d.i, f: f };
+      return { h: keyOf(f), n: String(d.n || "Shopping list"), p: d.p ? String(d.p) : "", s: d.s, i: d.i, f: f };
     });
   }
 
@@ -204,7 +204,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
     // A newer copy of a list (same name, scanned again after a change on the PC) takes the old one's place.
     var all = load(SAVED, []), keep = [], drop = [];
     all.forEach(function (x) { if (!x || x.h === p.h) return; if (x.n === p.n) drop.push(x); else keep.push(x); });
-    keep.unshift({ h: p.h, n: p.n, f: p.f, at: Date.now() });
+    keep.unshift({ h: p.h, n: p.n, p: p.p, f: p.f, at: Date.now() });
     // Keep the last 10 lists, and drop the ticks of the others.
     drop.concat(keep.slice(10)).forEach(function (x) { try { localStorage.removeItem("shopping-list-ticks-" + x.h); } catch (e) { } });
     store(SAVED, keep.slice(0, 10));
@@ -215,19 +215,22 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
     sel.textContent = "";
     if (all.length < 2) { sel.hidden = true; return; }
     all.forEach(function (x) {
-      var o = el("option", null, x.n + "  (" + new Date(x.at).toLocaleDateString() + ")");
+      var o = el("option", null, full(x) + "  (" + new Date(x.at).toLocaleDateString() + ")");
       o.value = x.f; if (page && x.h === page.h) o.selected = true;
       sel.appendChild(o);
     });
     sel.hidden = false;
   }
 
+  // The list's name with its shop ("Weekly shop – Tesco"); links without a shop show just the name.
+  function full(x) { return x.n + (x.p ? " – " + x.p : ""); }
+
   function saveTicks() { store("shopping-list-ticks-" + page.h, { t: ticks, hide: hide }); }
 
   function render() {
     var items = page.i, done = 0, main = $("list");
-    document.title = page.n;
-    $("title").textContent = page.n;
+    document.title = full(page);
+    $("title").textContent = full(page);
     items.forEach(function (it, n) { if (ticks[n]) done++; });
     var left = items.length - done;
     $("count").textContent = left + " to get, " + done + " ticked";

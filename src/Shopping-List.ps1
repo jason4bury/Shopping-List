@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Shopping List v<version>".
 $script:AppName     = 'Shopping List'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = 'PowerShell/WPF tool for making shopping lists and getting them onto your phone'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Shopping-List'
@@ -656,7 +656,7 @@ Add from another list copies items from one of your other lists onto this one.
 GETTING IT ONTO YOUR PHONE
 Click Send to phone. There are three ways, and you can use whichever suits you:
 
-1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Leave out ticked items is on to start with.
+1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. The list's name and its shop are written above the code, and the page on the phone shows them too. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Leave out ticked items is on to start with.
 
 2. Phone page on your home Wi-Fi. Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle. The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal. Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi.
 The first time you start sharing, Windows may ask whether to let Windows PowerShell use the network: allow it on Private networks (your home network) only. The page is only there while sharing is on, only to phones and computers on your home network, and it holds nothing but the list. The port (3075 to start with) can be changed in Settings. If the phone can't open the page, check it's on the home Wi-Fi (not mobile data), and that the PC's network is set to Private in Windows' network settings.
@@ -1429,6 +1429,14 @@ function Get-SortedItem {
     return @($List.Items | Sort-Object @{ e = { $Map[(Get-SectionOf $_.Section)].Rank } }, @{ e = { [int]$_.Ticked } }, @{ e = { if ($_.Ticked) { $_.TickedAt } else { $_.Order } } })
 }
 
+function Get-ListTitle {
+    <# The list's name with its shop ("Weekly shop - Tesco", with an en dash), or just the name for Any shop. #>
+    param([object]$List, [string]$Name = $List.Name)
+    $shop = Get-ShopFor $List
+    if ($shop) { return "$Name $([char]0x2013) $($shop.Name)" }
+    return $Name
+}
+
 function Set-ListShop {
     <# Sorts a list for a shop ('' = Any shop). #>
     param([object]$List, [string]$Shop)
@@ -1572,7 +1580,7 @@ function Get-ListText {
     $map = Get-AisleMap $List
     $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
     if (-not $NoTitle) {
-        $lines.Add($List.Name)
+        $lines.Add((Get-ListTitle $List))
         $lines.Add($(if ($items.Count -eq 1) { '1 item' } else { "$($items.Count) items" }))
     }
     $last = $null
@@ -1608,9 +1616,9 @@ function ConvertFrom-PageFragment([string]$Fragment) {
 
 function Get-ListLink {
     <# A link to the phone list page with these items in it, after the # (which browsers never send to the
-       server). The page reads: v 1, n the name, s the aisle headings in order, i [heading number, name,
-       amount, note, ticked 0/1] in order. #>
-    param([string]$Name, [object[]]$Items, [hashtable]$Map)
+       server). The page reads: v 1, n the name, p the shop (left out for Any shop), s the aisle headings
+       in order, i [heading number, name, amount, note, ticked 0/1] in order. #>
+    param([string]$Name, [object[]]$Items, [hashtable]$Map, [string]$Shop = '')
     $heads = New-Object Collections.Generic.List[string]
     $at = @{}
     $rows = New-Object Collections.Generic.List[object]
@@ -1619,7 +1627,10 @@ function Get-ListLink {
         if (-not $at.ContainsKey($h)) { $at[$h] = $heads.Count; $heads.Add($h) }
         $rows.Add(@([int]$at[$h], [string]$i.Name, [string]$i.Qty, [string]$i.Note, [int][bool]$i.Ticked))
     }
-    $json = ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ v = 1; n = $Name; s = @($heads); i = @($rows.ToArray()) })
+    $data = [ordered]@{ v = 1; n = $Name }
+    if ($Shop) { $data.p = $Shop }   # the shop, shown with the name (older pages ignore it)
+    $data.s = @($heads); $data.i = @($rows.ToArray())
+    $json = ConvertTo-Json -Compress -Depth 4 -InputObject $data
     return $script:ListPageUrl + '#' + (ConvertTo-PageFragment $json)
 }
 
@@ -1629,15 +1640,17 @@ function Get-ListLinks {
     param([object]$List, [bool]$SkipTicked = $true, [int]$MaxVersion = 25)
     $map = Get-AisleMap $List
     $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
+    $shop = Get-ShopFor $List
+    $shopName = if ($shop) { $shop.Name } else { '' }
     $cap = [ShoppingListApp.Qr]::Capacity($MaxVersion, $false)
     $utf8 = New-Object Text.UTF8Encoding($false)
-    $one = Get-ListLink $List.Name $items $map
+    $one = Get-ListLink $List.Name $items $map $shopName
     if ($utf8.GetByteCount($one) -le $cap -or $items.Count -le 1) { return @($one) }
     $parts = New-Object Collections.Generic.List[object]
     $cur = New-Object Collections.Generic.List[object]
     foreach ($i in $items) {
         $cur.Add($i)
-        if ($cur.Count -gt 1 -and $utf8.GetByteCount((Get-ListLink "$($List.Name) (10 of 10)" $cur.ToArray() $map)) -gt $cap) {
+        if ($cur.Count -gt 1 -and $utf8.GetByteCount((Get-ListLink "$($List.Name) (10 of 10)" $cur.ToArray() $map $shopName)) -gt $cap) {
             $cur.RemoveAt($cur.Count - 1)
             $parts.Add($cur.ToArray())
             $cur = New-Object Collections.Generic.List[object]
@@ -1646,7 +1659,7 @@ function Get-ListLinks {
     }
     if ($cur.Count) { $parts.Add($cur.ToArray()) }
     $n = $parts.Count
-    $out = for ($k = 0; $k -lt $n; $k++) { Get-ListLink "$($List.Name) ($($k + 1) of $n)" $parts[$k] $map }
+    $out = for ($k = 0; $k -lt $n; $k++) { Get-ListLink "$($List.Name) ($($k + 1) of $n)" $parts[$k] $map $shopName }
     return @($out)
 }
 
@@ -1674,6 +1687,7 @@ function Get-ShareData {
     return [ordered]@{
         id       = $List.Id
         name     = $List.Name
+        shop     = $(if (Get-ShopFor $List) { (Get-ShopFor $List).Name } else { '' })
         rev      = $List.Rev
         stamp    = "$($List.Id)-$($List.Rev)"
         sections = @($sections)
@@ -1756,8 +1770,9 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
 
   function render() {
     var L = st.list, items = L.items || [], done = 0, shown = 0, main = $("list");
-    document.title = L.name;
-    $("title").textContent = L.name;
+    var full = L.name + (L.shop ? " \u2013 " + L.shop : "");
+    document.title = full;
+    $("title").textContent = full;
     items.forEach(function (it) { if (isTicked(it)) done++; });
     $("count").textContent = items.length + (items.length === 1 ? " item, " : " items, ") + done + " ticked";
     main.textContent = "";
@@ -1984,7 +1999,7 @@ function New-PrintDocument {
     $doc.Foreground = [Windows.Media.Brushes]::Black
     $map = Get-AisleMap $List
     $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
-    $title = New-Object Windows.Documents.Paragraph (New-Object Windows.Documents.Run $List.Name)
+    $title = New-Object Windows.Documents.Paragraph (New-Object Windows.Documents.Run (Get-ListTitle $List))
     $title.FontSize = 20; $title.FontWeight = 'SemiBold'; $title.Margin = New-Object Windows.Thickness 0, 0, 0, 2
     $doc.Blocks.Add($title)
     $sub = New-Object Windows.Documents.Paragraph (New-Object Windows.Documents.Run ("{0}  {1}  {2}" -f $(if ($items.Count -eq 1) { '1 item' } else { "$($items.Count) items" }), [char]0x00B7, (Get-Date).ToString('d MMMM yyyy')))
@@ -2596,7 +2611,7 @@ function Add-FromOtherList {
 
 $script:SendXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="900" Height="660" MinWidth="760" MinHeight="560" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Width="900" Height="720" MinWidth="760" MinHeight="560" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         FontFamily="Segoe UI" FontSize="14" Background="{Page}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
@@ -2648,7 +2663,10 @@ STYLES
             <TextBlock x:Name="QrWarn" DockPanel.Dock="Bottom" Foreground="{Warn}" TextWrapping="Wrap" Margin="0,10,0,0"/>
             <Viewbox Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="420" MaxHeight="420">
               <Border Style="{StaticResource QrFrame}">
-                <Image x:Name="QrImage" Width="380" Height="380" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
+                <StackPanel Width="380">
+                  <TextBlock x:Name="QrLabel" Foreground="Black" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="6,6,6,0"/>
+                  <Image x:Name="QrImage" Width="380" Height="380" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
+                </StackPanel>
               </Border>
             </Viewbox>
           </DockPanel>
@@ -2706,10 +2724,11 @@ function Show-SendToPhone {
     $w = New-XamlWindow $script:SendXaml $script:Window
     $w.Title = "Send $($list.Name) to your phone"
     $f = @{}
-    foreach ($n in 'SdPages', 'SdSkip', 'SdClose', 'PgQr', 'PgWifi', 'PgCopy', 'QrImage', 'QrPrev', 'QrNext', 'QrPage', 'QrWarn', 'QrLink', 'QrCopy', 'QrHow',
+    foreach ($n in 'SdPages', 'SdSkip', 'SdClose', 'PgQr', 'PgWifi', 'PgCopy', 'QrImage', 'QrPrev', 'QrNext', 'QrPage', 'QrWarn', 'QrLink', 'QrCopy', 'QrHow', 'QrLabel',
                    'WfToggle', 'WfState', 'WfAddress', 'WfCopy', 'WfQr', 'WfQrBox', 'WfIdle', 'CpCopy', 'CpPrint', 'CpState', 'CpText') { $f[$n] = $w.FindName($n) }
     $script:SdUI = $f
     $script:SdWindow = $w
+    $w.Height = [Math]::Min($w.Height, [Windows.SystemParameters]::WorkArea.Height - 20)   # small screens
     $pages = @(
         [pscustomobject]@{ Key = 'Qr'; Glyph = [string][char]0xED14; Name = 'QR code'; Sub = 'Opens the list on the phone, with tick boxes. No Wi-Fi needed.' }
         [pscustomobject]@{ Key = 'Wifi'; Glyph = [string][char]0xE701; Name = 'Phone page on Wi-Fi'; Sub = 'Tick items on the phone; ticks come back to the PC.' }
@@ -2726,6 +2745,7 @@ function Show-SendToPhone {
         if (-not $n) { return }
         $ui.QrImage.Source = New-QrImage $script:QrChunks[$script:QrAt] 25 -Low
         $ui.QrLink.Text = $script:QrChunks[$script:QrAt]
+        $ui.QrLabel.Text = (Get-ListTitle (Get-CurrentList)) + $(if ($n -gt 1) { "  ($($script:QrAt + 1) of $n)" } else { '' })
         $ui.QrPage.Text = "$($script:QrAt + 1) of $n"
         foreach ($c in $ui.QrPrev, $ui.QrNext, $ui.QrPage) { $c.Visibility = if ($n -gt 1) { 'Visible' } else { 'Collapsed' } }
         $ui.QrPrev.IsEnabled = ($script:QrAt -gt 0); $ui.QrNext.IsEnabled = ($script:QrAt -lt $n - 1)
