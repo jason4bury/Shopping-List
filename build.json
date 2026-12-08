@@ -1,0 +1,22 @@
+{
+  "AppName": "Shopping List",
+  "EntryScript": "src\\Shopping-List.ps1",
+  "Icon": "assets\\Shopping-List.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for making shopping lists and getting them onto your phone",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "Shopping-List.ps1": "src\\Shopping-List.ps1",
+      "New-ShoppingListShortcut.ps1": "src\\New-ShoppingListShortcut.ps1",
+      "Shopping List.cmd": "release\\Shopping List.cmd",
+      "assets\\Shopping-List.ico": "assets\\Shopping-List.ico",
+      "assets\\Shopping-List.png": "assets\\Shopping-List.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE",
+      "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    },
+    "Shortcut": "New-ShoppingListShortcut.ps1"
+  }
+}
