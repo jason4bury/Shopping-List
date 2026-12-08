@@ -29,4 +29,4 @@ The first time sharing starts, Windows may ask whether Windows PowerShell can us
 
 ## If the phone forgets the page
 
-Some phone browsers clear a page they haven't shown for a while. If that happens out of the house, the list can't be fetched until you're home. For a long trip, also use the **QR code** of the list text (it goes into your notes app) or print it.
+Some phone browsers clear a page they haven't shown for a while. If that happens out of the house, the list can't be fetched until you're home. For a long trip, also scan the **QR code that opens your list** (see [list-page.md](list-page.md)): that page keeps the list on the phone and works anywhere.

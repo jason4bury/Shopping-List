@@ -1,0 +1,13 @@
+{
+  "name": "Shopping List",
+  "short_name": "Shopping List",
+  "description": "Your shopping list from Shopping List on the PC, with tick boxes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f8",
+  "theme_color": "#4F6FD0",
+  "icons": [
+    { "src": "icon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

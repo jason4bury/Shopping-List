@@ -115,4 +115,7 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 foreach ($e in $entries) { $bw.Write([byte[]]$e) }
 $bw.Flush()
 [IO.File]::WriteAllBytes((Join-Path $OutDir 'Shopping-List.ico'), $out.ToArray())
+# The phone list page (docs\phone, served by GitHub Pages) uses the same picture for its home-screen icon.
+$phone = Join-Path (Split-Path $OutDir -Parent) 'docs\phone'
+if (Test-Path -LiteralPath $phone) { Copy-Item -LiteralPath (Join-Path $OutDir 'Shopping-List.png') -Destination (Join-Path $phone 'icon.png') -Force }
 Write-Output "Shopping-List.ico ($($sizes -join ', ') px) and Shopping-List.png in $OutDir, colour $Colour"

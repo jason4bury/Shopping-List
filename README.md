@@ -10,7 +10,7 @@ Make a shopping list on the PC and take it to the shop on your phone.
 
 ## ✨ Features
 
-Shopping List is a PowerShell/WPF tool for making shopping lists and getting them onto your phone. Lists are sorted into aisles in the order you walk round the shop. There are no accounts, nothing to pay for, and nothing goes to anyone else's computer.
+Shopping List is a PowerShell/WPF tool for making shopping lists and getting them onto your phone. Lists are sorted into aisles in the order you walk round the shop. There are no accounts, nothing to pay for, and your lists never go to anyone else's computer.
 
 - **Named lists**: Weekly shop, Aldi, Christmas, as many as you like, with New, Rename and Delete.
 - **Aisles in shop order**: Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. Reorder, rename, add and remove them in Settings.
@@ -20,7 +20,7 @@ Shopping List is a PowerShell/WPF tool for making shopping lists and getting the
 - **Usual items**: star the things you buy most weeks, then **Add my usuals** in one click. **Add from another list** copies items across.
 - **Running count**: *12 items, 3 ticked*.
 - **Send to phone**, three ways:
-  1. **QR code** of the list as text. Scan it with the phone's camera and paste it into your notes. Long lists are split into several codes (*1 of 2*, *2 of 2*). No Wi-Fi needed.
+  1. **QR code that opens your list**: scan it with the phone's camera and tap the link. The list opens on a page in the phone's browser, sorted by aisle with big tick boxes, and works anywhere with signal. The list travels inside the link after the `#`, which browsers never send to the web site, so it goes from your screen to your phone and nowhere else. Ticks are kept on the phone, and the page still opens in the shop with no signal. See [docs/list-page.md](docs/list-page.md).
   2. **Phone page on your home Wi-Fi**: scan a QR code and the list opens in the phone's browser with big tick boxes. It keeps a copy on the phone for the shop, and the ticks go back to the PC when you're home. See [docs/phone-page.md](docs/phone-page.md).
   3. **Copy as text** or **Print** (two columns, sorted by aisle, with a box beside each item).
 - **QR codes made on your PC**: a built-in encoder, so the list is never sent to a QR web site.
@@ -34,7 +34,7 @@ Shopping List is a PowerShell/WPF tool for making shopping lists and getting the
 
 - Windows 10 or 11.
 - Windows PowerShell 5.1 (built into Windows) with .NET Framework 4.7.2 or later.
-- For the phone page: the phone and PC on the same home Wi-Fi, with the PC's network set to Private. The QR code of the text, copy and print need no network.
+- For the phone page: the phone and PC on the same home Wi-Fi, with the PC's network set to Private. The QR code that opens your list needs the phone to have signal (or Wi-Fi) the first time it opens a list; copy and print need no network.
 
 ## 📦 Installation
 
@@ -53,7 +53,9 @@ Home tools used to ship as PS2EXE exes, and antivirus programs (ESET among them)
 
 Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks every script for syntax errors and that `$script:AppVersion` matches the newest `CHANGELOG.md` entry, runs PSScriptAnalyzer if it's installed, copies the release files into `..\Builds\Shopping List v<version>\`, zips that folder for the GitHub release, refreshes `..\Builds\Shopping List.lnk` (what the Home Launcher starts) and scans the result with ESET's command-line scanner if it's installed.
 
-`tools\Make-Icon.ps1 -Colour '#RRGGBB'` draws the icon in the app's colour. It isn't part of the release.
+`tools\Make-Icon.ps1 -Colour '#RRGGBB'` draws the icon in the app's colour (and copies it to the phone list page). It isn't part of the release.
+
+`docs\phone\` is the list page the QR code opens. It's served by GitHub Pages from the `main` branch's `docs` folder, at <https://jason4bury.github.io/Shopping-List/phone/>; it isn't part of the release either.
 
 ## 🚀 Usage
 
@@ -63,7 +65,7 @@ Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks eve
 4. Pick the **Shop** above the list to sort it in the order you walk round that shop. To add shops, pick **Add or change shops...** in that box, or open **Settings**.
 5. Click the **star** beside things you buy every week, then next time click **Add my usuals**.
 6. Click **Send to phone** and choose:
-   - **QR code**: point the phone's camera at it, then copy the text into your notes app.
+   - **QR code**: point the phone's camera at it and tap the link. Scan again whenever you change the list on the PC; the new copy replaces the old one on the phone.
    - **Phone page**: click **Start sharing** and scan the code. Keep the page open in the phone's browser; it works in the shop with no signal.
    - **Copy or print**.
 7. In the shop, tick things off on the phone. When you're home with Shopping List open and sharing on, the ticks come back to the PC.

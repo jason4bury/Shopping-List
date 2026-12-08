@@ -7,8 +7,9 @@
 
     One or more named lists, items grouped by aisle in shop order, a quick-add box that remembers
     which aisle each item goes in (with a starter list of everyday UK groceries), ticks, usual items,
-    undo, and three ways to get a list onto a phone, none of them paid or online:
-      - a QR code holding the list as text (split into several codes when the list is long),
+    undo, and three ways to get a list onto a phone, none of them paid, with no accounts:
+      - a QR code that opens the list, with tick boxes, on a page on the phone (the list travels
+        in the link after #, so it never reaches a server),
       - a phone page served from this PC on the home Wi-Fi, which keeps a copy on the phone for the
         shop and sends the ticks back when the phone is home again,
       - copy as text, and print.
@@ -49,6 +50,9 @@ $script:AppId       = 'jason4bury.Shopping-List'   # taskbar ID; the shortcut ma
 # tools\Make-Icon.ps1 -Colour draws the icon to match.
 $script:AccentColour = '#4F6FD0'   # Cornflower
 if ($env:SL_PREVIEW_ACCENT -match '^#[0-9A-Fa-f]{6}$') { $script:AccentColour = $env:SL_PREVIEW_ACCENT }   # only for making colour previews
+# (The phone list page, docs\phone\index.html, has the same colour written in it.)
+$script:ListPageUrl = 'https://jason4bury.github.io/Shopping-List/phone/'   # docs\phone\ in the repo, on GitHub Pages
+if ($env:SL_LIST_PAGE_URL -match '^(https?|file):///?') { $script:ListPageUrl = $env:SL_LIST_PAGE_URL }    # only for tests
 
 $script:DefaultPort = 3075
 $script:DefaultSections = @('Fruit & veg', 'Bakery', 'Meat & fish', 'Dairy & eggs', 'Chilled', 'Frozen', 'Food cupboard',
@@ -630,7 +634,7 @@ function Show-About {
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
 WHAT IT DOES
-Shopping List keeps your shopping lists on the PC, sorted into aisles in the order you walk round a shop, and gets them onto your phone to use in the shop. Nothing is paid for, there are no accounts, and nothing is sent to anyone else's computer.
+Shopping List keeps your shopping lists on the PC, sorted into aisles in the order you walk round a shop, and gets them onto your phone to use in the shop. Nothing is paid for, there are no accounts, and your lists are never sent to anyone else's computer (the phone page for the QR code comes from the app's GitHub site, but the list itself travels inside the link and stays between your PC and your phone).
 
 LISTS
 Pick a list at the top right, or make more with New (for example Weekly shop, Aldi, Christmas). Rename changes the name; Delete removes the list after asking. You always keep at least one list.
@@ -652,7 +656,7 @@ Add from another list copies items from one of your other lists onto this one.
 GETTING IT ONTO YOUR PHONE
 Click Send to phone. There are three ways, and you can use whichever suits you:
 
-1. QR code. The list is turned into a QR code on screen. Point your phone's camera at it and it shows the list as text: copy it into your notes app. Nothing needs Wi-Fi. A long list is split into two or more codes (1 of 2, 2 of 2): scan them in turn. Leave out ticked items is on to start with.
+1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Leave out ticked items is on to start with.
 
 2. Phone page on your home Wi-Fi. Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle. The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal. Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi.
 The first time you start sharing, Windows may ask whether to let Windows PowerShell use the network: allow it on Private networks (your home network) only. The page is only there while sharing is on, only to phones and computers on your home network, and it holds nothing but the list. The port (3075 to start with) can be changed in Settings. If the phone can't open the page, check it's on the home Wi-Fi (not mobile data), and that the PC's network is set to Private in Windows' network settings.
@@ -1582,39 +1586,76 @@ function Get-ListText {
     return ($lines -join "`r`n")
 }
 
-function Split-ListText {
-    <# The list as one or more texts that each fit one QR code ("Weekly shop (1 of 2)"). #>
-    param([object]$List, [bool]$SkipTicked = $true, [int]$MaxVersion = 22)
-    $utf8 = New-Object Text.UTF8Encoding($false)
-    $cap = [ShoppingListApp.Qr]::Capacity($MaxVersion, $true)
-    $whole = Get-ListText $List $SkipTicked
-    if ($utf8.GetByteCount($whole) -le $cap) { return @($whole) }
-    $body = @((Get-ListText $List $SkipTicked -NoTitle) -split "`r`n")
-    $room = $cap - $utf8.GetByteCount("$($List.Name) (10 of 10)`r`n") - 4
-    $chunks = New-Object Collections.Generic.List[object]
-    $cur = New-Object Collections.Generic.List[string]
-    $size = 0
-    $heading = ''
-    foreach ($line in $body) {
-        if ($line -cmatch '^[^a-z]+$' -and $line -notmatch '^(- |\[x\] )' -and $line) { $heading = $line }
-        $len = $utf8.GetByteCount($line) + 2
-        if ($size + $len -gt $room -and $cur.Count) {
-            $chunks.Add($cur.ToArray()); $cur = New-Object Collections.Generic.List[string]; $size = 0
-            if ($line -match '^(- |\[x\] )' -and $heading) { $cur.Add("$heading (more)"); $size += $utf8.GetByteCount($heading) + 9 }
-        }
-        if (-not ($cur.Count -eq 0 -and -not $line)) { $cur.Add($line); $size += $len }
+function ConvertTo-PageFragment([string]$Json) {
+    <# The list for the link: raw DEFLATE, then base64url ("z." + text). The phone page undoes it. #>
+    $raw = (New-Object Text.UTF8Encoding($false)).GetBytes($Json)
+    $ms = New-Object IO.MemoryStream
+    $ds = New-Object IO.Compression.DeflateStream($ms, [IO.Compression.CompressionLevel]::Optimal)
+    $ds.Write($raw, 0, $raw.Length)
+    $ds.Close()
+    return 'z.' + [Convert]::ToBase64String($ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+}
+
+function ConvertFrom-PageFragment([string]$Fragment) {
+    <# The other way (for checking): "z.<base64url>" back to the JSON. #>
+    $b = $Fragment.Substring(2).Replace('-', '+').Replace('_', '/')
+    $b += '=' * ((4 - $b.Length % 4) % 4)
+    $ms = New-Object IO.MemoryStream (, [Convert]::FromBase64String($b))
+    $ds = New-Object IO.Compression.DeflateStream($ms, [IO.Compression.CompressionMode]::Decompress)
+    $rd = New-Object IO.StreamReader($ds, [Text.Encoding]::UTF8)
+    try { return $rd.ReadToEnd() } finally { $rd.Close() }
+}
+
+function Get-ListLink {
+    <# A link to the phone list page with these items in it, after the # (which browsers never send to the
+       server). The page reads: v 1, n the name, s the aisle headings in order, i [heading number, name,
+       amount, note, ticked 0/1] in order. #>
+    param([string]$Name, [object[]]$Items, [hashtable]$Map)
+    $heads = New-Object Collections.Generic.List[string]
+    $at = @{}
+    $rows = New-Object Collections.Generic.List[object]
+    foreach ($i in $Items) {
+        $h = Get-AisleLabel $Map $i
+        if (-not $at.ContainsKey($h)) { $at[$h] = $heads.Count; $heads.Add($h) }
+        $rows.Add(@([int]$at[$h], [string]$i.Name, [string]$i.Qty, [string]$i.Note, [int][bool]$i.Ticked))
     }
-    if ($cur.Count) { $chunks.Add($cur.ToArray()) }
-    $n = $chunks.Count
-    $out = for ($i = 0; $i -lt $n; $i++) { "$($List.Name) ($($i + 1) of $n)`r`n" + ($chunks[$i] -join "`r`n") }
+    $json = ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ v = 1; n = $Name; s = @($heads); i = @($rows.ToArray()) })
+    return $script:ListPageUrl + '#' + (ConvertTo-PageFragment $json)
+}
+
+function Get-ListLinks {
+    <# The list as one link for one QR code, or, for a very long list, a few links ("Weekly shop (1 of 2)")
+       that each fit a code a phone camera reads easily. #>
+    param([object]$List, [bool]$SkipTicked = $true, [int]$MaxVersion = 25)
+    $map = Get-AisleMap $List
+    $items = @(Get-SortedItem $List $map | Where-Object { -not ($SkipTicked -and $_.Ticked) })
+    $cap = [ShoppingListApp.Qr]::Capacity($MaxVersion, $false)
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    $one = Get-ListLink $List.Name $items $map
+    if ($utf8.GetByteCount($one) -le $cap -or $items.Count -le 1) { return @($one) }
+    $parts = New-Object Collections.Generic.List[object]
+    $cur = New-Object Collections.Generic.List[object]
+    foreach ($i in $items) {
+        $cur.Add($i)
+        if ($cur.Count -gt 1 -and $utf8.GetByteCount((Get-ListLink "$($List.Name) (10 of 10)" $cur.ToArray() $map)) -gt $cap) {
+            $cur.RemoveAt($cur.Count - 1)
+            $parts.Add($cur.ToArray())
+            $cur = New-Object Collections.Generic.List[object]
+            $cur.Add($i)
+        }
+    }
+    if ($cur.Count) { $parts.Add($cur.ToArray()) }
+    $n = $parts.Count
+    $out = for ($k = 0; $k -lt $n; $k++) { Get-ListLink "$($List.Name) ($($k + 1) of $n)" $parts[$k] $map }
     return @($out)
 }
 
 function New-QrImage {
-    <# A QR code as a WPF image (one pixel per module: show it with NearestNeighbor scaling), or $null. #>
-    param([string]$Text, [int]$MaxVersion = 40)
+    <# A QR code as a WPF image (one pixel per module: show it with NearestNeighbor scaling), or $null.
+       Error correction M, or L with -Low (for long links: a smaller, easier code). #>
+    param([string]$Text, [int]$MaxVersion = 40, [switch]$Low)
     $bytes = (New-Object Text.UTF8Encoding($false)).GetBytes($Text)
-    $m = [ShoppingListApp.Qr]::Encode($bytes, $true, $MaxVersion)
+    $m = [ShoppingListApp.Qr]::Encode($bytes, (-not $Low), $MaxVersion)
     if (-not $m) { return $null }
     $border = 4
     $px = [ShoppingListApp.Qr]::ToPixels($m, $border)
@@ -2588,11 +2629,17 @@ STYLES
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,16">
         <Grid>
-          <!-- 1. QR code with the list -->
+          <!-- 1. QR code that opens the list page on the phone -->
           <DockPanel x:Name="PgQr">
-            <TextBlock DockPanel.Dock="Top" Text="QR code with the list" FontSize="18" FontWeight="SemiBold"/>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="13" Margin="0,4,0,12"
-                       Text="Point your phone's camera at the code. It shows the list as text: copy it into your notes app. No Wi-Fi needed."/>
+            <TextBlock DockPanel.Dock="Top" Text="QR code that opens your list" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="13" Margin="0,4,0,10"
+                       Text="Scan with your phone camera and tap the link. Works anywhere with signal; ticks are kept on the phone."/>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+              <Button x:Name="QrCopy" DockPanel.Dock="Right" Content="Copy link" Style="{StaticResource Small}" Margin="8,0,0,0" ToolTip="Copy the link, to send it to your phone another way"/>
+              <TextBox x:Name="QrLink" IsReadOnly="True" Height="32" VerticalContentAlignment="Center" FontSize="12.5" Foreground="{Soft}"/>
+            </DockPanel>
+            <TextBlock x:Name="QrHow" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,10,0,0"
+                       Text="The list is inside the link, after the # sign, which phones never send to the web site: it goes from this screen to your phone and nowhere else. The page keeps the list on the phone, so it opens again in the shop with no signal."/>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
               <Button x:Name="QrPrev" Content="Previous" Style="{StaticResource Small}"/>
               <TextBlock x:Name="QrPage" VerticalAlignment="Center" FontWeight="SemiBold" Margin="6,0,12,0"/>
@@ -2659,12 +2706,12 @@ function Show-SendToPhone {
     $w = New-XamlWindow $script:SendXaml $script:Window
     $w.Title = "Send $($list.Name) to your phone"
     $f = @{}
-    foreach ($n in 'SdPages', 'SdSkip', 'SdClose', 'PgQr', 'PgWifi', 'PgCopy', 'QrImage', 'QrPrev', 'QrNext', 'QrPage', 'QrWarn',
+    foreach ($n in 'SdPages', 'SdSkip', 'SdClose', 'PgQr', 'PgWifi', 'PgCopy', 'QrImage', 'QrPrev', 'QrNext', 'QrPage', 'QrWarn', 'QrLink', 'QrCopy', 'QrHow',
                    'WfToggle', 'WfState', 'WfAddress', 'WfCopy', 'WfQr', 'WfQrBox', 'WfIdle', 'CpCopy', 'CpPrint', 'CpState', 'CpText') { $f[$n] = $w.FindName($n) }
     $script:SdUI = $f
     $script:SdWindow = $w
     $pages = @(
-        [pscustomobject]@{ Key = 'Qr'; Glyph = [string][char]0xED14; Name = 'QR code'; Sub = 'Scan it with the phone camera. No Wi-Fi needed.' }
+        [pscustomobject]@{ Key = 'Qr'; Glyph = [string][char]0xED14; Name = 'QR code'; Sub = 'Opens the list on the phone, with tick boxes. No Wi-Fi needed.' }
         [pscustomobject]@{ Key = 'Wifi'; Glyph = [string][char]0xE701; Name = 'Phone page on Wi-Fi'; Sub = 'Tick items on the phone; ticks come back to the PC.' }
         [pscustomobject]@{ Key = 'Copy'; Glyph = [string][char]0xE749; Name = 'Copy or print'; Sub = 'Text to paste, or paper.' }
     )
@@ -2677,7 +2724,8 @@ function Show-SendToPhone {
         $ui = $script:SdUI
         $n = $script:QrChunks.Count
         if (-not $n) { return }
-        $ui.QrImage.Source = New-QrImage $script:QrChunks[$script:QrAt] 22
+        $ui.QrImage.Source = New-QrImage $script:QrChunks[$script:QrAt] 25 -Low
+        $ui.QrLink.Text = $script:QrChunks[$script:QrAt]
         $ui.QrPage.Text = "$($script:QrAt + 1) of $n"
         foreach ($c in $ui.QrPrev, $ui.QrNext, $ui.QrPage) { $c.Visibility = if ($n -gt 1) { 'Visible' } else { 'Collapsed' } }
         $ui.QrPrev.IsEnabled = ($script:QrAt -gt 0); $ui.QrNext.IsEnabled = ($script:QrAt -lt $n - 1)
@@ -2686,9 +2734,9 @@ function Show-SendToPhone {
         $ui = $script:SdUI
         $l = Get-CurrentList
         $skip = [bool]$ui.SdSkip.IsChecked
-        $script:QrChunks = @(Split-ListText $l $skip)
+        $script:QrChunks = @(Get-ListLinks $l $skip)
         if ($script:QrAt -ge $script:QrChunks.Count) { $script:QrAt = 0 }
-        $ui.QrWarn.Text = if ($script:QrChunks.Count -gt 1) { "The list is too long for one code, so it's split into $($script:QrChunks.Count). Scan them in turn: each one starts with the list's name and 1 of $($script:QrChunks.Count), 2 of $($script:QrChunks.Count) and so on." } else { '' }
+        $ui.QrWarn.Text = if ($script:QrChunks.Count -gt 1) { "The list is too long for one code, so it's split into $($script:QrChunks.Count). Scan them in turn and open each link: they're called 1 of $($script:QrChunks.Count), 2 of $($script:QrChunks.Count) and so on, and the page on the phone lets you switch between them." } else { '' }
         & $script:SdShowQr
         $ui.CpText.Text = Get-ListText $l $skip
         & $script:SdWifi
@@ -2736,6 +2784,7 @@ function Show-SendToPhone {
             $script:Settings.SendPage = $k
         })
     $f.SdSkip.Add_Click({ $script:Settings.SkipTicked = [string][bool]$script:SdUI.SdSkip.IsChecked; Save-AppSetting; Invoke-Safely { & $script:SdRefresh } })
+    $f.QrCopy.Add_Click({ if ($script:QrChunks.Count -and (Set-ClipText $script:QrChunks[$script:QrAt])) { $script:SdUI.QrCopy.Content = 'Copied' } })
     $f.QrPrev.Add_Click({ if ($script:QrAt -gt 0) { $script:QrAt--; & $script:SdShowQr } })
     $f.QrNext.Add_Click({ if ($script:QrAt -lt $script:QrChunks.Count - 1) { $script:QrAt++; & $script:SdShowQr } })
     $f.WfToggle.Add_Click({
