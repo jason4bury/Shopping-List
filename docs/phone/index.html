@@ -309,12 +309,25 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
   $("reset").addEventListener("click", function () { if (confirm("Untick everything on this list?")) { ticks = {}; saveTicks(); render(); } });
   $("lists").addEventListener("change", function () { location.hash = this.value; });
   window.addEventListener("hashchange", start);
-  window.ShoppingListPage = { inflate: inflate, readFragment: readFragment };   // for the tests
+  var PAGE_VERSION = 2;   // raise this whenever the page changes, so older copies on phones update themselves
+  window.ShoppingListPage = { inflate: inflate, readFragment: readFragment, version: PAGE_VERSION };   // for the tests
   start();
 
   // Keep this page on the phone, so the list still opens in the shop with no signal.
+  // The phone may hold an older copy of this page (its own cache keeps pages for 10 minutes, the
+  // worker keeps one for no signal). Ask the server for the newest one; if it's newer, load it once.
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-    navigator.serviceWorker.register("sw.js").catch(function () { });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then(function (r) { r.update().catch(function () { }); }).catch(function () { });
+  }
+  if (window.fetch && /^https?:$/.test(location.protocol)) {
+    fetch(location.pathname, { cache: "reload" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = /var PAGE_VERSION = (\d+);/.exec(t), key = "shopping-list-page-reloaded";
+      if (!m || +m[1] <= PAGE_VERSION) return;
+      if (sessionStorage.getItem(key) === m[1]) return;   // tried already: don't go round in circles
+      sessionStorage.setItem(key, m[1]);
+      location.reload();
+    }).catch(function () { });   // no signal: the copy on the phone is fine
   }
 })();
 </script>

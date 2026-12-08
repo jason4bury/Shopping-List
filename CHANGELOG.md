@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
 - The Shop drop-down on the main window is wider, so long shop names show in full.
 - The window opens a little bigger (1260 by 880, or the screen if that's smaller) and can't be made quite as small. A size kept from an older version grows to the new size once, staying where it was on the screen.
 
+### Fixed
+- The list page on the phone could open an older copy of itself for up to 10 minutes after an update, so a list's shop name didn't show. The page now always asks for the newest copy when there's signal, and reloads itself once if a newer one is out. It still opens in the shop with no signal.
+
 ## [1.01] - 2026-12-08
 
 ### Added
