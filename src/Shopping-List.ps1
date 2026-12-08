@@ -47,7 +47,7 @@ $script:AppId       = 'jason4bury.Shopping-List'   # taskbar ID; the shortcut ma
 # The app's one colour, fixed at build time (no colour setting in the app). Change it here only;
 # the light and dark shades, the phone page and the .html copy all follow it.
 # tools\Make-Icon.ps1 -Colour draws the icon to match.
-$script:AccentColour = '#B3245A'   # Raspberry (placeholder until the colour is picked)
+$script:AccentColour = '#4F6FD0'   # Cornflower
 if ($env:SL_PREVIEW_ACCENT -match '^#[0-9A-Fa-f]{6}$') { $script:AccentColour = $env:SL_PREVIEW_ACCENT }   # only for making colour previews
 
 $script:DefaultPort = 3075

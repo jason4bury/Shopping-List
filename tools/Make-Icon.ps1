@@ -11,7 +11,7 @@
     src\Shopping-List.ps1). Needs Windows PowerShell (STA), as WPF draws it.
 
 .EXAMPLE
-    .\tools\Make-Icon.ps1 -Colour '#B3245A'
+    .\tools\Make-Icon.ps1 -Colour '#4F6FD0'
 
 .NOTES
     Copyright (c) 2026 Jason Rhodes - MIT licence (see LICENSE)
@@ -20,7 +20,7 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidatePattern('^#[0-9A-Fa-f]{6}$')][string]$Colour = '#B3245A',
+    [ValidatePattern('^#[0-9A-Fa-f]{6}$')][string]$Colour = '#4F6FD0',
     [string]$OutDir
 )
 
