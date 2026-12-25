@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Shopping List v<version>".
 $script:AppName     = 'Shopping List'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for making shopping lists and getting them onto your phone'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Shopping-List'
@@ -648,18 +648,19 @@ If the item is already on the list, it isn't added twice: a new amount replaces 
 
 TICKING OFF
 Click the box beside an item to tick it. Ticked items are crossed out and move to the bottom of their aisle. Clear ticked takes them off the list; Untick all starts the list again. Undo (Ctrl+Z) puts back what was last taken off.
-Double-click an item, or right-click it, to change its name, amount, note or aisle.
+Double-click an item, or right-click it, to change its name, amount, note or aisle. Tick One of my usual items there to make it one of your usuals.
 
 USUAL ITEMS
 Click the star beside an item to make it one of your usuals (things you buy most weeks). Your usuals are listed on the right. Add my usuals puts all of them on the list that aren't on it already; the button beside each one adds just that one. Click its star again to stop it being a usual.
-Add from another list copies items from one of your other lists onto this one.
+Add from another list copies items from one of your other lists onto this one: tick the ones you want and click Add the ticked items.
 
 GETTING IT ONTO YOUR PHONE
 Click Send to phone. There are three ways, and you can use whichever suits you:
 
-1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. The list's name and its shop are written above the code, and the page on the phone shows them too. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Leave out ticked items is on to start with.
+1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. The list's name and its shop are written above the code, and the page on the phone shows them too. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Previous and Next move between the codes. Leave out ticked items is on to start with.
 
-2. Phone page on your home Wi-Fi. Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle. The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal. Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi.
+2. Phone page on your home Wi-Fi. Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle. The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal. Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi. Copy address copies the page's address, to type into the phone instead of scanning. Stop sharing turns the page off.
+While sharing is on, a strip under the top of the window says so: Show the QR code opens the code again, and Stop sharing turns it off.
 The first time you start sharing, Windows may ask whether to let Windows PowerShell use the network: allow it on Private networks (your home network) only. The page is only there while sharing is on, only to phones and computers on your home network, and it holds nothing but the list. The port (3075 to start with) can be changed in Settings. If the phone can't open the page, check it's on the home Wi-Fi (not mobile data), and that the PC's network is set to Private in Windows' network settings.
 If the browser on the phone forgets the page while you're out (some do after a while), use one of the other ways as well.
 
@@ -679,7 +680,7 @@ A shop can also:
 Every item keeps the same aisle at every shop, so you only ever sort it once. Any shop is your usual order, with every aisle; it's what a list uses until you pick a shop, and what lists go back to if their shop is removed.
 
 SETTINGS
-Settings has the look (Light, Dark or the same as Windows, which is the start setting, used from the next start), your shops and their aisles, the phone page's port and whether sharing starts when Shopping List opens, and a button to forget the items you've typed (your usuals are kept). Settings stays open after Save; Close shuts it.
+Settings has the look (Light, Dark or the same as Windows, which is the start setting, used from the next start), your shops and their aisles, the phone page's port and whether sharing starts when Shopping List opens, and Forget them, which forgets the items you've typed (your usuals are kept). Settings stays open after Save; Close shuts it.
 
 KEYBOARD
 Enter adds what's in the box. Up and down choose from the suggestions; Esc closes them or empties the box. Ctrl+Z undoes the last remove. Ctrl+P prints. F1 opens this help.

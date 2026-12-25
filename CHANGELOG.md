@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.03] - 2026-12-25
+
+### Changed
+- **Help** now names every button: Add the ticked items, One of my usual items, Previous, Copy address, Stop sharing, Show the QR code and Forget them.
+
 ## [1.02] - 2026-12-08
 
 ### Changed
