@@ -66,7 +66,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
   function load(key, fallback) { try { var v = JSON.parse(localStorage.getItem(key) || "null"); return v === null ? fallback : v; } catch (e) { return fallback; } }
-  function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { } }
+  function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full or turned off: the ticks just aren't kept */ } }
 
   // A short key for a list link (FNV-1a), so each list keeps its own ticks.
   function keyOf(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("0000000" + h.toString(16)).slice(-8); }
@@ -206,7 +206,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
     all.forEach(function (x) { if (!x || x.h === p.h) return; if (x.n === p.n) drop.push(x); else keep.push(x); });
     keep.unshift({ h: p.h, n: p.n, p: p.p, f: p.f, at: Date.now() });
     // Keep the last 10 lists, and drop the ticks of the others.
-    drop.concat(keep.slice(10)).forEach(function (x) { try { localStorage.removeItem("shopping-list-ticks-" + x.h); } catch (e) { } });
+    drop.concat(keep.slice(10)).forEach(function (x) { try { localStorage.removeItem("shopping-list-ticks-" + x.h); } catch (e) { /* best effort: tidying old ticks */ } });
     store(SAVED, keep.slice(0, 10));
   }
 
@@ -318,7 +318,7 @@ footer { color: var(--soft); font-size: 12px; text-align: center; padding: 22px 
   // worker keeps one for no signal). Ask the server for the newest one; if it's newer, load it once.
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
-      .then(function (r) { r.update().catch(function () { }); }).catch(function () { });
+      .then(function (r) { r.update().catch(function () { /* no signal: try again next time */ }); }).catch(function () { /* no service worker: the page still works */ });
   }
   if (window.fetch && /^https?:$/.test(location.protocol)) {
     fetch(location.pathname, { cache: "reload" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
