@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - Tidied the code: the few places where the app deliberately lets a small problem pass (for example when Windows has no light/dark setting to read) now say why. Nothing you see changes.
+- The same notes now also cover the little web server that shares the list with your phone. Nothing you see changes.
 
 ## [1.03] - 2026-12-25
 

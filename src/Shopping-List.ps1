@@ -1101,7 +1101,7 @@ namespace ShoppingListApp
         public void Stop()
         {
             running = false;
-            try { if (listener != null) listener.Stop(); } catch { }
+            try { if (listener != null) listener.Stop(); } catch { }  // best effort: the listener may already be closed
             listener = null;
         }
 
@@ -1226,7 +1226,7 @@ namespace ShoppingListApp
                     else if (path == "/favicon.ico") Send(s, 204, "text/plain", "");
                     else Send(s, 404, "text/plain", "Not found");
                 }
-                catch { }
+                catch { }  // a phone that drops the connection or times out just asks again
             }
         }
 
