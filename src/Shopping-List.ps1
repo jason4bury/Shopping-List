@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Shopping List v<version>".
 $script:AppName     = 'Shopping List'
-$script:AppVersion  = '1.04'
+$script:AppVersion  = '1.05'
 $script:Description = 'PowerShell/WPF tool for making shopping lists and getting them onto your phone'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Shopping-List'
@@ -634,84 +634,152 @@ function Show-About {
 #  Help
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
-WHAT IT DOES
+=== Getting started
+## What it does
 Shopping List keeps your shopping lists on the PC, sorted into aisles in the order you walk round a shop, and gets them onto your phone to use in the shop. Nothing is paid for, there are no accounts, and your lists are never sent to anyone else's computer (the phone page for the QR code comes from the app's GitHub site, but the list itself travels inside the link and stays between your PC and your phone).
-
-LISTS
+## Lists
 Pick a list at the top right, or make more with New (for example Weekly shop, Aldi, Christmas). Rename changes the name; Delete removes the list after asking. You always keep at least one list.
-
-ADDING ITEMS
+## Adding items
 Type an item in the box at the top and press Enter (or click Add). Shopping List remembers the aisle of everything you add, so milk goes to Dairy & eggs by itself, and it knows hundreds of everyday items before you start. As you type, items you've had before are listed under the box: use the up and down arrows and Enter, or click one. Clear empties the box.
-How many: type 2 x milk, milk x 2, or 2 milk. A note: put it in brackets, such as milk (semi-skimmed).
-The aisle: the box beside it says Auto, which picks the aisle for you; the line under the box shows where it'll go. Pick an aisle there to put the item somewhere else; it's remembered for next time.
+- How many: type 2 x milk, milk x 2, or 2 milk.
+- A note: put it in brackets, such as milk (semi-skimmed).
+- The aisle: the box beside it says Auto, which picks the aisle for you; the line under the box shows where it'll go. Pick an aisle there to put the item somewhere else; it's remembered for next time.
 If the item is already on the list, it isn't added twice: a new amount replaces the old one, and a ticked item comes back unticked.
 
-TICKING OFF
-Click the box beside an item to tick it. Ticked items are crossed out and move to the bottom of their aisle. Clear ticked takes them off the list; Untick all starts the list again. Undo (Ctrl+Z) puts back what was last taken off.
-Double-click an item, or right-click it, to change its name, amount, note or aisle. Tick One of my usual items there to make it one of your usuals.
+=== Using the list
+## Ticking off
+- Click the box beside an item to tick it. Ticked items are crossed out and move to the bottom of their aisle.
+- Clear ticked takes them off the list; Untick all starts the list again.
+- Undo (Ctrl+Z) puts back what was last taken off.
+- Double-click an item, or right-click it, to change its name, amount, note or aisle. Tick One of my usual items there to make it one of your usuals.
+## Usual items
+- Click the star beside an item to make it one of your usuals (things you buy most weeks). Your usuals are listed on the right.
+- Add my usuals puts all of them on the list that aren't on it already; the button beside each one adds just that one.
+- Click its star again to stop it being a usual.
+- Add from another list copies items from one of your other lists onto this one: tick the ones you want and click Add the ticked items.
 
-USUAL ITEMS
-Click the star beside an item to make it one of your usuals (things you buy most weeks). Your usuals are listed on the right. Add my usuals puts all of them on the list that aren't on it already; the button beside each one adds just that one. Click its star again to stop it being a usual.
-Add from another list copies items from one of your other lists onto this one: tick the ones you want and click Add the ticked items.
-
-GETTING IT ONTO YOUR PHONE
-Click Send to phone. There are three ways, and you can use whichever suits you:
-
-1. QR code that opens your list. Scan the code with your phone's camera and tap the link that appears. The list's name and its shop are written above the code, and the page on the phone shows them too. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes. It works anywhere with signal, not just at home, and the PC doesn't need to be on. The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else. Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned. Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way. A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Previous and Next move between the codes. Leave out ticked items is on to start with.
-
-2. Phone page on your home Wi-Fi. Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle. The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal. Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi. Copy address copies the page's address, to type into the phone instead of scanning. Stop sharing turns the page off.
-While sharing is on, a strip under the top of the window says so: Show the QR code opens the code again, and Stop sharing turns it off.
+=== On your phone
+## Getting it onto your phone
+Click Send to phone. There are three ways, and you can use whichever suits you.
+## A QR code that opens your list
+Scan the code with your phone's camera and tap the link that appears. The list's name and its shop are written above the code, and the page on the phone shows them too. Your list opens in the phone's web browser on a Shopping List page, sorted by aisle with big tick boxes.
+- It works anywhere with signal, not just at home, and the PC doesn't need to be on.
+- The list is inside the link, after the # sign: phones never send that part to the web site, so the list goes from your screen to your phone and nowhere else.
+- Ticks are kept on the phone. The page remembers your last ten lists, so it opens again in the shop even with no signal, and if you add it to your home screen it opens the last list you scanned.
+- Each time you change the list on the PC, scan the new code. Copy link copies the link instead, to send to your phone another way.
+- A very long list is split into two or more codes (1 of 2, 2 of 2): open each one. Previous and Next move between the codes. Leave out ticked items is on to start with.
+## A phone page on your home Wi-Fi
+Click Start sharing, then scan the QR code with your phone's camera (the phone must be on the same Wi-Fi as the PC). Your list opens in the phone's web browser, with big tick boxes, sorted by aisle.
+- The page keeps a copy on the phone, so keep it open in the browser and it still works in the shop with no signal.
+- Your ticks are kept on the phone and go back to the PC when you're home again (with Shopping List open and sharing on), and anything you add on the PC shows up on the phone while it's on the Wi-Fi.
+- Copy address copies the page's address, to type into the phone instead of scanning. Stop sharing turns the page off.
+- While sharing is on, a strip under the top of the window says so: Show the QR code opens the code again, and Stop sharing turns it off.
 The first time you start sharing, Windows may ask whether to let Windows PowerShell use the network: allow it on Private networks (your home network) only. The page is only there while sharing is on, only to phones and computers on your home network, and it holds nothing but the list. The port (3075 to start with) can be changed in Settings. If the phone can't open the page, check it's on the home Wi-Fi (not mobile data), and that the PC's network is set to Private in Windows' network settings.
 If the browser on the phone forgets the page while you're out (some do after a while), use one of the other ways as well.
+## Copy or print
+- Copy as text puts the list on the clipboard, to paste into a message or a notes app.
+- Print prints it in two columns, sorted by aisle, with a box beside each item.
 
-3. Copy or print. Copy as text puts the list on the clipboard, to paste into a message or a notes app. Print prints it in two columns, sorted by aisle, with a box beside each item.
-
-AISLES
+=== Aisles and shops
+## Aisles
 The aisles start as Fruit & veg, Bakery, Meat & fish, Dairy & eggs, Chilled, Frozen, Food cupboard, Drinks, Household, Toiletries & health, Baby, Pets and Other. In Settings (with Any shop picked) you can move them into the order you usually walk round, rename them, add your own and remove ones you don't use (their items go to Other). A new aisle is added to every shop.
-
-SHOPS: A WALK-ROUND FOR EACH SHOP
+## A walk-round for each shop
 Every shop is laid out differently, so each one can have its own order. In Settings, click Add a shop and give it a name (for example Tesco, or Aldi on the high street). It starts with all the aisles in your usual order: pick an aisle and use Move up and Move down until they're in the order you walk round that shop.
 Then pick the shop in the Shop box above a list. Each list remembers its shop (Weekly shop at Tesco, say), and you can change it for one trip: the list sorts itself straight away. The QR code, the phone page, Copy as text and Print all follow the same order.
-A shop can also:
+## A shop can also
 - call an aisle something else: pick it and click Rename (type its own name to go back);
 - put two aisles together: give them the same name, such as Fridges for Dairy & eggs and Chilled;
 - leave out aisles it hasn't got: Remove takes one out of that shop only, and its items show under Other there. The aisles a shop hasn't got are listed in grey below its own: pick one and click Add an aisle to put it back;
 - copy another shop's order with Copy from, or Any shop's with Start again.
 Every item keeps the same aisle at every shop, so you only ever sort it once. Any shop is your usual order, with every aisle; it's what a list uses until you pick a shop, and what lists go back to if their shop is removed.
 
-SETTINGS
+=== More
+## Settings
 Settings has the look (Light, Dark or the same as Windows, which is the start setting, used from the next start), your shops and their aisles, the phone page's port and whether sharing starts when Shopping List opens, and Forget them, which forgets the items you've typed (your usuals are kept). Settings stays open after Save; Close shuts it.
-
-KEYBOARD
-Enter adds what's in the box. Up and down choose from the suggestions; Esc closes them or empties the box. Ctrl+Z undoes the last remove. Ctrl+P prints. F1 opens this help.
-
-WHERE YOUR LISTS ARE KEPT
+## Keyboard
+- Enter adds what's in the box.
+- Up and down choose from the suggestions; Esc closes them or empties the box.
+- Ctrl+Z undoes the last remove.
+- Ctrl+P prints.
+- F1 opens this help.
+## Where your lists are kept
 Your lists, the items you've typed and your settings are kept on this PC in %APPDATA%\Shopping List\ (lists.json, history.json and settings.json). About shows the full path. A copy of lists.json from the start of each day is kept as lists.json.bak.
 '@
 
 function Show-Help {
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. #>
+    param([string]$Topic = 'Getting started', $Owner = $script:Window)
     $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="720" Height="660" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI" FontSize="13.5" Background="{Card}" Foreground="{Ink}">
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{Card}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
   </Window.Resources>
-  <DockPanel Margin="22,18,22,16">
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
     <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="HelpText" TextWrapping="Wrap" LineHeight="21" Margin="0,0,10,0"/></ScrollViewer>
+    <Border BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
 '@
-    $w = New-XamlWindow $x $script:Window
+    $w = New-XamlWindow $x $Owner
     $w.Title = "$script:AppName Help"
-    $tb = $w.FindName('HelpText')
+    $pages = [ordered]@{}
+    $name = ''
     foreach ($line in ($script:HelpText -split "`r?`n")) {
-        if ($tb.Inlines.Count) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
-        $run = New-Object Windows.Documents.Run $line
-        if ($line -cmatch '^[A-Z][A-Z ,:?'']+$') { $run.FontWeight = 'SemiBold'; $run.Foreground = Get-Brush 'Accent' }
-        $tb.Inlines.Add($run)
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('Accent') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        foreach ($line in $st.Pages[$Page]) {
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.Foreground = Get-Brush 'Accent'; $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.Foreground = Get-Brush 'Accent'; $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
     $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
